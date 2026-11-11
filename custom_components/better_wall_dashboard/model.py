@@ -45,6 +45,8 @@ BACKGROUND_MODES: Final = ("image", "color")
 RULE_TYPES: Final = ("state", "numeric", "time", "sun", "home")
 MAX_RULES: Final = 6
 MAX_BUTTONS: Final = 5
+# What a bottom-bar button opens: its own popup of tiles, or an intercom's.
+BUTTON_OPENS: Final = ("tiles", "intercom")
 MAX_SECTION_STATUS: Final = 2
 MAX_SYSTEM_STATS: Final = 8
 MAX_SYSTEM_BUTTONS: Final = 12
@@ -357,6 +359,12 @@ def _button(raw: Any, assign: Callable[[Any], str]) -> dict:
         # library the pages use, laid out on a grid of this many columns.
         "columns": columns,
         "tiles": _tiles(raw.get("tiles"), assign, columns, MAX_SECTION_CELLS),
+        # Added later: a button can open an intercom's own popup instead,
+        # given its camera -- one tap to the doors, not two. The tiles stay
+        # stored, so switching back loses nothing.
+        "opens": _choice(raw.get("opens"), BUTTON_OPENS, "tiles"),
+        "entity": _entity(raw.get("entity")),
+        "open_on_ring": _bool(raw.get("open_on_ring"), True),
     }
 
 

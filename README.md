@@ -81,10 +81,10 @@ Picked from a library in the editor; each offers only the entities it can work w
   the window and the sun on a sky compass, today's plan and the last day as charts to touch for
   their values, and the activity log.
 - **Intercom** — where [Fermax Blue] is installed, given the intercom's camera: the last visitor's
-  picture behind it (or not, per tile), when it last rang, and a button per door — opened on a
-  second tap, so a brush against the tablet lets nobody in. A ring opens the details by itself
-  (unless switched off per tile); so does a tap: the camera, live while the intercom streams, the
-  doors, a press to wake the camera, the next camera while it is live, F1 and the concierge
+  picture behind it, or the camera live while it wakes and streams (or neither, per tile), when it
+  last rang, and a button per door — opened on a second tap, so a brush against the tablet lets
+  nobody in. A ring opens the details by itself (unless switched off per tile); so does a tap: the
+  camera, live while the intercom streams, the doors, a press to wake the camera, the next camera while it is live, F1 and the concierge
   (a second tap again), the last ring and opening, Wi-Fi and connection, and its switches — do not
   disturb, notifications, visitor photos, picture on a ring. Talking back is not in it: that needs a
   microphone over HTTPS; the Fermax Blue README shows how with the WebRTC card.
@@ -137,7 +137,9 @@ A **double tap** opens the whole system on one screen, with its own power button
 
 ### The rest
 
-- **The button bar** along the bottom: up to five buttons, each opening a popup of tiles.
+- **The button bar** along the bottom: up to five buttons, each opening a popup of tiles — or,
+  where Fermax Blue is installed, an intercom's own details straight away, opened by a ring too
+  unless switched off.
 - **The background** is a picture — the built-in one, your own, or one from the media library —
   or a plain colour, darkened and blurred as you like.
 - **It looks after itself on the wall.** While Home Assistant restarts it says so and reconnects
@@ -190,7 +192,7 @@ landscape or portrait — updating as you type. Nothing reaches the tablets unti
 - **Pages** — sections, their size in cells, their header readings, and their tiles. **Add tile**
   opens a picker of every tile type there is, each with what it is for. Popups opened in the
   preview open inside it, at the tablet's size.
-- **Buttons** — the bottom bar and what each popup contains.
+- **Buttons** — the bottom bar and what each opens: a popup of tiles, or an intercom.
 - **Users** — which dashboard each person sees, kiosk mode, start page.
 - **JSON** — the whole dashboard as stored, for copying between dashboards or bulk edits.
 

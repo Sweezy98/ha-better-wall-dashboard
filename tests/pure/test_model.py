@@ -131,6 +131,24 @@ def test_unknown_tile_types_and_options_survive() -> None:
     assert tile["options"] == {"room": "abc", "nested": [1]}
 
 
+def test_a_button_opens_its_tiles_unless_it_names_an_intercom() -> None:
+    """A button stored before it could open an intercom reads as before."""
+    old, intercom, bad = model.normalize_dashboard(
+        {
+            "buttons": [
+                {"name": "Old", "tiles": [{"type": "entity"}]},
+                {"opens": "intercom", "entity": "camera.door", "open_on_ring": False},
+                {"opens": "garage", "entity": "not an entity"},
+            ]
+        }
+    )["buttons"]
+    assert (old["opens"], old["entity"], old["open_on_ring"]) == ("tiles", "", True)
+    assert len(old["tiles"]) == 1
+    assert (intercom["opens"], intercom["entity"]) == ("intercom", "camera.door")
+    assert intercom["open_on_ring"] is False
+    assert (bad["opens"], bad["entity"]) == ("tiles", "")
+
+
 def test_a_bool_is_not_a_number() -> None:
     dashboard = model.normalize_dashboard({"sidebar": {"calendar": {"days": True}}})
     assert dashboard["sidebar"]["calendar"]["days"] == 3

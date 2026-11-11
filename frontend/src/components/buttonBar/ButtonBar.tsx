@@ -6,7 +6,9 @@ import type { BarButton } from '../../config/types';
 import Icon from '../base/icon/Icon';
 import Popup from '../base/popup/Popup';
 import TileGrid from '../library/TileGrid';
+import IntercomPopup from '../popups/intercom/IntercomPopup';
 import { useT } from '../../hooks/useHa';
+import { useIntercomStatus, useRingPopup } from '../../hooks/useIntercom';
 
 const StyledButtonBarContainer = styled.nav<{ $count: number }>`
   display: grid;
@@ -65,6 +67,50 @@ const ButtonPopupContent: React.FC<{ button: BarButton }> = ({ button }) => {
   );
 };
 
+interface ButtonPopupProps {
+  button: BarButton;
+  open: boolean;
+  onClose: () => void;
+}
+
+const TilesPopup: React.FC<ButtonPopupProps> = ({ button, open, onClose }) => (
+  <Popup open={open} onClose={onClose} title={button.name} icon={button.icon} width={Math.max(50, button.columns * 14)}>
+    <ButtonPopupContent button={button} />
+  </Popup>
+);
+
+/**
+ * An intercom's own popup, straight from the button rather than through a
+ * tile in between; and, unless the button says otherwise, on a ring too --
+ * the button is always there to hear one, a tile in a closed popup is not.
+ */
+const IntercomButtonPopup: React.FC<ButtonPopupProps> = ({ button, open, onClose }) => {
+  const t = useT();
+  const status = useIntercomStatus(button.entity || undefined);
+  const ring = useRingPopup(status, button.open_on_ring !== false);
+  const close = () => {
+    ring.close();
+    onClose();
+  };
+  if (!status.entities) {
+    return (
+      <Popup open={open} onClose={onClose} title={button.name} icon={button.icon}>
+        <StyledEmpty>{t('not_found')}</StyledEmpty>
+      </Popup>
+    );
+  }
+  return (
+    <IntercomPopup
+      open={open || ring.shown}
+      onClose={close}
+      entities={status.entities}
+      name={button.name || status.name || status.entities.camera}
+      subtitle={status.state}
+      ringing={status.ringing}
+    />
+  );
+};
+
 const ButtonBar: React.FC<{ buttons: BarButton[] }> = ({ buttons }) => {
   const [open, setOpen] = useState<string | null>(null);
   const close = useCallback(() => setOpen(null), []);
@@ -77,18 +123,10 @@ const ButtonBar: React.FC<{ buttons: BarButton[] }> = ({ buttons }) => {
           <span className='name'>{button.name}</span>
         </StyledBarButton>
       ))}
-      {buttons.map(button => (
-        <Popup
-          key={button.id}
-          open={open === button.id}
-          onClose={close}
-          title={button.name}
-          icon={button.icon}
-          width={Math.max(50, button.columns * 14)}
-        >
-          <ButtonPopupContent button={button} />
-        </Popup>
-      ))}
+      {buttons.map(button => {
+        const ButtonPopup = button.opens === 'intercom' ? IntercomButtonPopup : TilesPopup;
+        return <ButtonPopup key={button.id} button={button} open={open === button.id} onClose={close} />;
+      })}
     </StyledButtonBarContainer>
   );
 };

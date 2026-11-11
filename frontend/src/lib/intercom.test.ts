@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RING_MS, intercomEntities, isRinging, streamUrl, wifiBarsIcon, withoutDevice } from './intercom';
+import { RING_MS, WAKE_MS, intercomEntities, isRinging, isWaking, streamUrl, wifiBarsIcon, withoutDevice } from './intercom';
 import { mediaConfig } from './media';
 
 const entry = (entity_id: string, translation_key: string, device_id = 'door', platform = 'fermax_blue') => ({
@@ -50,6 +50,13 @@ describe('intercom', () => {
     expect(isRinging(new Date(now - RING_MS - 1).toISOString(), now)).toBe(false);
     expect(isRinging('unknown', now)).toBe(false);
     expect(isRinging(undefined, now)).toBe(false);
+  });
+
+  it('counts the camera as waking for a minute after its live picture is asked for', () => {
+    const now = Date.parse('2026-11-11T12:00:00Z');
+    expect(isWaking(new Date(now - 30_000).toISOString(), now)).toBe(true);
+    expect(isWaking(new Date(now - WAKE_MS - 1).toISOString(), now)).toBe(false);
+    expect(isWaking('unknown', now)).toBe(false);
   });
 
   it('streams from the still picture with its token', () => {

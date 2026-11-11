@@ -9,6 +9,9 @@ export const FERMAX_BLUE = 'fermax_blue';
 /** How long after a ring the intercom counts as ringing. */
 export const RING_MS = 2 * 60 * 1000;
 
+/** How long after "live picture" is pressed the camera may still be waking. */
+export const WAKE_MS = 60 * 1000;
+
 /** What each of the intercom's entities is, by `{domain}:{translation_key}`. */
 const ROLES = {
   connection: 'binary_sensor:connection',
@@ -67,10 +70,25 @@ export function stateTime(state: string | undefined): Date | null {
   return Number.isNaN(time) ? null : new Date(time);
 }
 
+/** A timestamp state within the last `ms` (a few seconds ahead allowed, for clocks that differ). */
+function within(state: string | undefined, now: number, ms: number): boolean {
+  const time = stateTime(state);
+  return time !== null && now - time.getTime() >= -5000 && now - time.getTime() < ms;
+}
+
 /** The doorbell rang within the last RING_MS. The event's state is the time it last fired. */
 export function isRinging(doorbellState: string | undefined, now: number): boolean {
-  const time = stateTime(doorbellState);
-  return time !== null && now - time.getTime() >= -5000 && now - time.getTime() < RING_MS;
+  return within(doorbellState, now, RING_MS);
+}
+
+/**
+ * The camera is waking after its "live picture" button was pressed: the
+ * intercom takes up to 40 seconds to answer after the request, and its
+ * MJPEG shows a progress bar meanwhile. The button's state is when it was
+ * last pressed.
+ */
+export function isWaking(previewState: string | undefined, now: number): boolean {
+  return within(previewState, now, WAKE_MS);
 }
 
 /** The live picture's address: Home Assistant's MJPEG proxy, with the token of the still it already has. */
