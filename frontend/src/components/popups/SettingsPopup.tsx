@@ -10,6 +10,7 @@ import { domainIcon, useCallService, useEntity, useLanguage, usePrecision, useT 
 import { runService } from '../../lib/actions';
 import { kioskActive, toggleKioskPreview } from '../../panel/kiosk';
 import { useVersion } from '../../hooks/useVersion';
+import { useArmed } from '../../hooks/useArmed';
 import { useModeState } from '../../panel/mode';
 import { useDashboardContext } from '../../config/DashboardProvider';
 import { formatMeasurement, missingState } from '../../lib/format';
@@ -119,9 +120,6 @@ const StyledButtons = styled.div`
   gap: ${u(0.6)};
 `;
 
-/** How long a button that asks for a second tap waits for it. */
-const CONFIRM_MS = 4000;
-
 /**
  * One of the popup's buttons: pressed at once, or -- for a restart, say --
  * only on a second tap within a few seconds, so a brush against the tablet
@@ -132,12 +130,10 @@ const SystemButtonBubble: React.FC<{ button: SystemButton }> = ({ button }) => {
   const theme = useTheme();
   const entity = useEntity(button.entity);
   const callService = useCallService();
-  const [asking, setAsking] = useState(false);
-  useEffect(() => {
-    if (!asking) return;
-    const timer = window.setTimeout(() => setAsking(false), CONFIRM_MS);
-    return () => window.clearTimeout(timer);
-  }, [asking]);
+  const { armed: asking, press } = useArmed(() => {
+    const [domain, service] = runService(button.entity);
+    void callService(domain, service, undefined, { entity_id: button.entity });
+  }, button.confirm);
   // A switch says whether it is on, and may name itself by it.
   const switched = Boolean(entity) && ['on', 'off'].includes(entity!.state);
   const on = entity?.state === 'on';
@@ -164,14 +160,7 @@ const SystemButtonBubble: React.FC<{ button: SystemButton }> = ({ button }) => {
       active={!switched || on}
       lit={asking || on}
       onClick={() => {
-        if (!entity) return;
-        if (button.confirm && !asking) {
-          setAsking(true);
-          return;
-        }
-        setAsking(false);
-        const [domain, service] = runService(button.entity);
-        void callService(domain, service, undefined, { entity_id: button.entity });
+        if (entity) press();
       }}
     />
   );

@@ -114,7 +114,7 @@ const StyledMedia = styled(StyledTile)`
     margin-top: auto;
     display: flex;
     flex-direction: column;
-    gap: ${u(0.15)};
+    gap: ${u(0.3)};
     min-width: 0;
     text-shadow: 0 1px ${u(0.4)} rgba(0, 0, 0, 0.5);
   }
@@ -125,20 +125,15 @@ const StyledMedia = styled(StyledTile)`
     text-overflow: ellipsis;
   }
 
-  .source {
-    font-size: ${u(0.85)};
-    color: ${({ theme }) => theme.text.secondary};
-  }
-
+  /* Name over state, as every other tile has them. */
   .title {
-    font-size: ${u(1.45)};
-    font-weight: 700;
-    line-height: 1.2;
+    font-size: ${u(1.05)};
+    font-weight: 600;
   }
 
-  .artist {
+  .status {
     font-size: ${u(0.95)};
-    color: ${({ theme }) => theme.text.primary};
+    color: ${({ theme }) => theme.text.secondary};
   }
 
   .album {
@@ -146,27 +141,16 @@ const StyledMedia = styled(StyledTile)`
     color: ${({ theme }) => theme.text.secondary};
   }
 
-  /* Smaller, the lines that matter least go first: the album, the artist,
-     the times, the source. Last, so they win over the rules above. */
+  /* Smaller, the lines that matter least go first: the album, then the
+     times. Last, so they win over the rules above. */
   @container (height < 19em) {
     .album {
       display: none;
     }
   }
 
-  @container (height < 16em) {
-    .artist {
-      display: none;
-    }
-
-    .title {
-      font-size: ${u(1.2)};
-    }
-  }
-
   /* One row high: the head, the title and the controls, and nothing else. */
   @container (height < 14em) {
-    .source,
     .timeline {
       display: none;
     }
@@ -175,8 +159,8 @@ const StyledMedia = styled(StyledTile)`
       gap: ${u(0.45)};
     }
 
-    .title {
-      font-size: ${u(1.1)};
+    .info {
+      gap: ${u(0.15)};
     }
 
     .controls .main {
@@ -201,10 +185,6 @@ const StyledMedia = styled(StyledTile)`
     .power {
       width: ${u(2.2)};
       font-size: ${u(1.1)};
-    }
-
-    .title {
-      font-size: ${u(0.95)};
     }
 
     .controls button,
@@ -274,7 +254,7 @@ const MediaTile: React.FC<TileProps> = ({ tile }) => {
   const player = useEntity(activeId);
   const main = useEntity(tile.entity || undefined);
   const power = useEntity(config.power || undefined);
-  const art = usePlayerArt(playerOn(player) ? activeId : undefined);
+  const art = usePlayerArt(playerOn(player) ? activeId : undefined, config.noArt);
   const audio = useAudio(config.volume, config.volumeUnit, config.modeEntity, config.formatEntity);
   const [open, setOpen] = useState(false);
   // A picture that does not load is left out, not drawn broken.
@@ -293,11 +273,18 @@ const MediaTile: React.FC<TileProps> = ({ tile }) => {
   const app = playerApp(player);
   const playerName = (attributes.friendly_name as string | undefined) ?? name;
   const mediaTitle = attributes.media_title as string | undefined;
-  // The app above the title; with no title, the app is the title and the player above it.
-  const missing = missingState(player?.state);
-  const title = on ? (mediaTitle ?? app ?? t('media_nothing')) : !main ? t('not_found') : missing ? t(missing) : t('off');
-  const above = on ? (mediaTitle ? (app ?? playerName) : playerName) : name;
   const artist = (attributes.media_artist as string | undefined) ?? (attributes.media_series_title as string | undefined);
+  // On: the track over who sings it and where it plays; with no track, the app over the player.
+  // Off: the tile's name over its state.
+  const missing = missingState(player?.state);
+  const title = on ? (mediaTitle ?? app ?? t('media_nothing')) : name;
+  const status = on
+    ? [artist, mediaTitle ? (app ?? playerName) : playerName].filter(Boolean).join(' · ')
+    : !main
+      ? t('not_found')
+      : missing
+        ? t(missing)
+        : t('off');
   const powerOn = playerOn(power) || power?.state === 'on';
 
   return (
@@ -345,9 +332,8 @@ const MediaTile: React.FC<TileProps> = ({ tile }) => {
             </span>
           </div>
           <div className='info'>
-            <span className='source'>{above}</span>
             <span className='title'>{title}</span>
-            {on && artist && <span className='artist'>{artist}</span>}
+            <span className='status'>{status}</span>
             {on && typeof attributes.media_album_name === 'string' && <span className='album'>{attributes.media_album_name}</span>}
           </div>
           <MediaTimeline className='timeline' entityId={on ? activeId : undefined} />

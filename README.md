@@ -80,6 +80,14 @@ Picked from a library in the editor; each offers only the entities it can work w
   target and position, the cover's controls and presets, its switches, each step of its decision,
   the window and the sun on a sky compass, today's plan and the last day as charts to touch for
   their values, and the activity log.
+- **Intercom** — where [Fermax Blue] is installed, given the intercom's camera: the last visitor's
+  picture behind it (or not, per tile), when it last rang, and a button per door — opened on a
+  second tap, so a brush against the tablet lets nobody in. A ring opens the details by itself
+  (unless switched off per tile); so does a tap: the camera, live while the intercom streams, the
+  doors, a press to wake the camera, the next camera while it is live, F1 and the concierge
+  (a second tap again), the last ring and opening, Wi-Fi and connection, and its switches — do not
+  disturb, notifications, visitor photos, picture on a ring. Talking back is not in it: that needs a
+  microphone over HTTPS; the Fermax Blue README shows how with the WebRTC card.
 - **Media player** — see [below](#the-media-player-tile).
 
 A device that cannot be reached says so — *unavailable* or *unknown* — rather than passing for off.
@@ -88,7 +96,8 @@ colour. Hover anything with more to say for a tooltip.
 
 ### The media player tile
 
-What plays, with its album art behind it: the source, title and artist, where it is in the track,
+What plays, with its album art behind it: the title over the artist and source — named and stated
+as every other tile is, off its name over *Off* — where it is in the track,
 previous / play / next, a **power button** for the device of your choice, an **extra button** of
 your own if you like (the room's automatic lighting, say), and the **volume** of the device of your
 choice — in dB for a Denon receiver. It shows whichever of its players has the most
@@ -210,6 +219,7 @@ TV, all on HDMI-CEC.
 | --- | --- |
 | **Entity** | The receiver's media player — its volume, sound mode and its own streams (Tidal Connect, Bluetooth, HEOS). |
 | **Further players** | The box's Google Cast player first (it knows the title and the art), then its Android TV Remote player, then the TV. The tile shows whichever has the most going on. |
+| **No album art from** | Any of them, the main player too, whose picture is not to be shown — one that keeps sending its last cover while idle, say. |
 | **Power button switches** | The box's Android TV Remote player: switching it on wakes the receiver and the TV by CEC. |
 | **Volume of** | The receiver. |
 | **Source presets** | *Choose an input* on the receiver for its own sources; *Open an app* on the box's Android TV Remote player with the app's package (`com.plexapp.android`, `com.google.android.youtube.tv`); *Choose an input* on the TV for its own apps. |
@@ -294,6 +304,7 @@ MIT
 [Google Travel Time]: https://www.home-assistant.io/integrations/google_travel_time/
 [Better Lighting]: https://github.com/Sweezy98/ha-better-lighting
 [Adaptive Cover Pro]: https://github.com/jrhubott/adaptive-cover-pro
+[Fermax Blue]: https://github.com/bvis/fermax-blue-hass
 [Blitzortung]: https://github.com/mrk-its/homeassistant-blitzortung
 [Simple Icons]: https://github.com/vigonotion/hass-simpleicons
 [custom-brand-icons]: https://github.com/elax46/custom-brand-icons

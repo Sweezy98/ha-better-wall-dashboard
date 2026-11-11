@@ -143,6 +143,14 @@ const MediaOptions: React.FC<{ tile: Tile; onChange: (options: Record<string, un
         value={config.players.filter(id => id !== tile.entity)}
         onChange={players => set({ players })}
       />
+      <EntityListField
+        label={t('media_no_art')}
+        hint={t('media_no_art_hint')}
+        domains={['media_player']}
+        include={config.players}
+        value={config.noArt}
+        onChange={no_art => set({ no_art })}
+      />
       <StyledRow>
         <EntityField
           label={t('media_power_entity')}

@@ -9,9 +9,12 @@ export function useActivePlayer(ids: string[]): string | undefined {
   return useHass(state => activePlayer(ids, state.entities));
 }
 
-/** A player's picture as a URL to load: Home Assistant's proxy paths joined to its address. */
-export function usePlayerArt(entityId: string | undefined): string | undefined {
-  const player = useEntity(entityId);
+/**
+ * A player's picture as a URL to load: Home Assistant's proxy paths joined to
+ * its address. None for a player in `ignored`, whose picture is not trusted.
+ */
+export function usePlayerArt(entityId: string | undefined, ignored: string[] = []): string | undefined {
+  const player = useEntity(entityId && !ignored.includes(entityId) ? entityId : undefined);
   const join = useHassUrl();
   const picture = player?.attributes.entity_picture as string | undefined;
   if (!picture) return undefined;

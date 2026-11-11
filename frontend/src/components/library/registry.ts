@@ -8,6 +8,7 @@ import BetterLightingTile from './tiles/BetterLightingTile';
 import CoverTile from './tiles/CoverTile';
 import AdaptiveCoverTile from './tiles/AdaptiveCoverTile';
 import MediaTile from './tiles/MediaTile';
+import IntercomTile from './tiles/IntercomTile';
 
 export interface TileProps {
   tile: Tile;
@@ -119,6 +120,19 @@ export const LIBRARY: LibraryEntry[] = [
     needsEntity: true,
     domains: ['media_player'],
     size: [2, 2],
+  },
+  {
+    // Given the intercom's camera: its doors and switches are found on its device.
+    type: 'intercom',
+    label: 'tile_intercom',
+    description: 'tile_intercom_hint',
+    icon: 'mdi:doorbell-video',
+    component: IntercomTile,
+    needsEntity: true,
+    domains: ['camera'],
+    size: [2, 2],
+    integration: 'fermax_blue',
+    pickerIntegration: 'fermax_blue',
   },
 ];
 

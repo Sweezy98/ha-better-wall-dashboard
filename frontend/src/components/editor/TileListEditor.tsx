@@ -204,6 +204,22 @@ const TileListEditor: React.FC<TileListEditorProps> = ({ tiles, columns, rows, o
               )}
               {tile.type === 'better_lighting' && <BetterLightingOptions tile={tile} onChange={options => set(index, { options })} />}
               {tile.type === 'media' && <MediaOptions tile={tile} onChange={options => set(index, { options })} />}
+              {tile.type === 'intercom' && (
+                <>
+                  <CheckField
+                    label={t('intercom_open_on_ring')}
+                    hint={t('intercom_open_on_ring_hint')}
+                    value={tile.options.open_on_ring !== false}
+                    onChange={open_on_ring => set(index, { options: { ...tile.options, open_on_ring } })}
+                  />
+                  <CheckField
+                    label={t('intercom_hide_picture')}
+                    hint={t('intercom_hide_picture_hint')}
+                    value={tile.options.hide_picture === true}
+                    onChange={hide_picture => set(index, { options: { ...tile.options, hide_picture } })}
+                  />
+                </>
+              )}
             </div>
           </StyledDetails>
         );

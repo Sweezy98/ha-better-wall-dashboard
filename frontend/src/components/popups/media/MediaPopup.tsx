@@ -416,11 +416,11 @@ const SoundFacts: React.FC<{ audio: Audio; states: Record<string, SpeakerState> 
   );
 };
 
-const NowPlaying: React.FC<{ activeId: string | undefined }> = ({ activeId }) => {
+const NowPlaying: React.FC<{ activeId: string | undefined; noArt: string[] }> = ({ activeId, noArt }) => {
   const t = useT();
   const player = useEntity(activeId);
   const on = playerOn(player);
-  const art = usePlayerArt(on ? activeId : undefined);
+  const art = usePlayerArt(on ? activeId : undefined, noArt);
   // A picture that does not load gives way to the placeholder, not a broken image.
   const [failed, setFailed] = useState<string | null>(null);
   const attributes = (player?.attributes ?? {}) as Record<string, unknown>;
@@ -480,7 +480,7 @@ const Body: React.FC<{ config: MediaConfig; activeId: string | undefined }> = ({
   const shownMore = config.more.filter(item => !hiddenMore.split(' ').includes(item.id));
   const tv = useEntity(config.tvEntity || undefined);
   const tvOn = config.tvEntity ? playerOn(tv) : audio.on;
-  const art = usePlayerArt(config.screen === 'art' && tvOn ? activeId : undefined);
+  const art = usePlayerArt(config.screen === 'art' && tvOn ? activeId : undefined, config.noArt);
   const picture = useImageUrl(config.screen === 'image' ? config.screenImage : '', '');
   const screen = !tvOn ? undefined : config.screen === 'art' ? art : config.screen === 'image' ? picture : undefined;
 
@@ -561,7 +561,7 @@ const Body: React.FC<{ config: MediaConfig; activeId: string | undefined }> = ({
           )}
         </div>
       </div>
-      <NowPlaying activeId={activeId} />
+      <NowPlaying activeId={activeId} noArt={config.noArt} />
     </StyledBody>
   );
 };

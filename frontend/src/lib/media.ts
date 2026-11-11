@@ -258,6 +258,8 @@ export interface MediaConfig {
   main: string;
   /** Where now playing comes from, the main player first. */
   players: string[];
+  /** Players whose picture is never shown: one that sends its last cover while idle, say. */
+  noArt: string[];
   power: string;
   volume: string;
   volumeUnit: VolumeUnit;
@@ -319,7 +321,7 @@ export type ScreenShows = (typeof SCREEN_SHOWS)[number];
 
 /**
  * A media tile's options, each checked, from `tile.options`:
- * `players`, `power`, `volume`, `volume_unit`, `presets`, `switches`,
+ * `players`, `no_art`, `power`, `volume`, `volume_unit`, `presets`, `switches`,
  * `switches_title`, `devices`, `night`, `night_text`, `mode_entity`,
  * `format_entity`, `speakers` ("7.4.4"), `sofa`, `listener`, `listener_sleeps`, `room_movable`,
  * `hide_walls`, `screen`, `screen_image`, `screen_scale`, `screen_fit`, `tv_entity`,
@@ -330,6 +332,7 @@ export function mediaConfig(entity: string, options: Record<string, unknown>): M
   return {
     main: entity,
     players: [...new Set([entity, ...extra].filter(Boolean))],
+    noArt: Array.isArray(options.no_art) ? options.no_art.filter((id): id is string => typeof id === 'string' && id !== '') : [],
     power: text(options.power) || entity,
     volume: text(options.volume) || entity,
     volumeUnit: VOLUME_UNITS.includes(options.volume_unit as VolumeUnit) ? (options.volume_unit as VolumeUnit) : 'auto',
