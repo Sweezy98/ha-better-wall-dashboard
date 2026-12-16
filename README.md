@@ -29,7 +29,9 @@ Top to bottom, each block drawn only once it is configured:
   the way [mini-graph-card] draws it. Tap either for the detailed history.
 - **People** and where they are: home, away, or the zone they are in.
 - **Open windows and doors**, counted, red when any are open; if you like, shown only while
-  something is open. Tap for the list — everything, or only what is open.
+  something is open. Tap for the list — everything, or only what is open. A sensor counts as
+  open whenever it does not say `closed` (or `off`), so a door sensor that reports `tilted` or
+  `ajar` counts too, and the list says which.
 - **Batteries**: every battery Home Assistant knows of, found by itself, so one added tomorrow
   shows too. Counted when they run low (at a threshold you set), red then; if you like, shown
   only while one is. Tap for the list, the emptiest first — or only those running out. Leave out

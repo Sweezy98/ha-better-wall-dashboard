@@ -1,9 +1,9 @@
 /**
  * Whether a window or door is open, from whatever entity reports it.
  *
- * `null` when it cannot be told -- unavailable, or a state this does not
- * recognise -- because "no idea" is not "closed", and counting it as closed
- * would show a green all-clear for a sensor whose battery died last week.
+ * `null` when it cannot be told -- unavailable or unknown -- because "no
+ * idea" is not "closed", and counting it as closed would show a green
+ * all-clear for a sensor whose battery died last week.
  */
 export function isOpen(entityId: string, state: string | undefined): boolean | null {
   if (state === undefined || state === 'unavailable' || state === 'unknown') return null;
@@ -20,9 +20,10 @@ export function isOpen(entityId: string, state: string | undefined): boolean | n
     default:
       // A template sensor like the reference config's `sensor.openwindows`
       // reports a count, not a state.
-      if (state === 'open' || state === 'on') return true;
-      if (state === 'closed' || state === 'off') return false;
-      return null;
+      if (state.trim() !== '' && Number.isFinite(Number(state))) return Number(state) > 0;
+      // Anything else that is not closed is open: a sensor for a door with a
+      // handle says `tilted` or `ajar` as well as `open`, and each is a gap.
+      return state !== 'closed' && state !== 'off';
   }
 }
 

@@ -37,10 +37,12 @@ const Opening: React.FC<{ entityId: string }> = ({ entityId }) => {
   const name = (entity?.attributes.friendly_name as string) || entityId;
   const since = entity ? formatRelative(new Date(entity.last_changed), language) : '';
   const icon = openingIcon(entity?.attributes.device_class as string | undefined, Boolean(open));
+  // A sensor that says how it is open -- tilted, ajar -- is shown so.
+  const openLabel = entity?.state === 'tilted' ? t('opening_tilted') : entity?.state === 'ajar' ? t('opening_ajar') : t('open');
   return (
     <Bubble
       name={name}
-      state={open === null ? t('unavailable') : `${open ? t('open') : t('closed')} · ${since}`}
+      state={open === null ? t('unavailable') : `${open ? openLabel : t('closed')} · ${since}`}
       icon={(entity?.attributes.icon as string | undefined) ?? icon}
       iconColor={open ? theme.colors.alert : undefined}
       active={Boolean(open)}

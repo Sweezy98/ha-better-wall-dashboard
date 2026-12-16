@@ -16,6 +16,20 @@ describe('openings', () => {
     expect(isOpen('lock.front', 'locked')).toBe(false);
   });
 
+  it('counts a sensor open unless it says closed', () => {
+    expect(isOpen('sensor.balcony_door', 'open')).toBe(true);
+    expect(isOpen('sensor.balcony_door', 'tilted')).toBe(true);
+    expect(isOpen('sensor.balcony_door', 'ajar')).toBe(true);
+    expect(isOpen('sensor.balcony_door', 'closed')).toBe(false);
+    expect(isOpen('sensor.balcony_door', 'off')).toBe(false);
+    expect(isOpen('sensor.balcony_door', 'unknown')).toBeNull();
+  });
+
+  it('reads a counting sensor by its number', () => {
+    expect(isOpen('sensor.openwindows', '0')).toBe(false);
+    expect(isOpen('sensor.openwindows', '2')).toBe(true);
+  });
+
   it('does not call an unavailable sensor closed', () => {
     expect(isOpen('binary_sensor.window', 'unavailable')).toBeNull();
     expect(isOpen('binary_sensor.window', undefined)).toBeNull();
@@ -27,8 +41,10 @@ describe('openings', () => {
         { entityId: 'sensor.openwindows', state: '2' },
         { entityId: 'binary_sensor.door', state: 'on' },
         { entityId: 'binary_sensor.window', state: 'unavailable' },
+        { entityId: 'sensor.balcony_door', state: 'tilted' },
+        { entityId: 'sensor.kitchen_door', state: 'closed' },
       ])
-    ).toBe(3);
+    ).toBe(4);
   });
 });
 
