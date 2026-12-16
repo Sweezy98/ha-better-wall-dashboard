@@ -43,3 +43,8 @@ STORAGE_VERSION: Final = 1
 SIGNAL_DOCUMENT_UPDATED: Final = f"{DOMAIN}_document_updated"
 # An admin asks the tablets showing a dashboard to reload themselves.
 SIGNAL_RELOAD_TABLETS: Final = f"{DOMAIN}_reload_tablets"
+
+# The integration's one option: a Music Assistant administrator's token, for
+# switching party mode (see music_assistant.py). Kept in Home Assistant's
+# config entry, never sent to a tablet.
+CONF_MA_TOKEN: Final = "music_assistant_token"

@@ -396,8 +396,6 @@ const SoundFacts: React.FC<{ audio: Audio; states: Record<string, SpeakerState> 
   const facts: { icon: string; label: string; value: string | undefined }[] = [
     { icon: soundIcon(audio.mode), label: t('media_sound_mode'), value: soundMode(audio.mode, states) },
     { icon: 'mdi:speaker-multiple', label: t('media_source_channels'), value: audio.inputLayout ?? formatLayout(audio.format) },
-    // What the receiver itself says plays, where it says: no derivation needed.
-    { icon: 'mdi:speaker-wireless', label: t('media_active_speakers'), value: audio.playingLayout },
     { icon: 'mdi:chip', label: t('media_decoder'), value: audio.decoder },
     { icon: 'mdi:video-input-hdmi', label: t('media_input_signal'), value: audio.signal },
     { icon: 'mdi:waveform', label: t('media_sample_rate'), value: formatSampleRate(audio.sampleRate, language) },

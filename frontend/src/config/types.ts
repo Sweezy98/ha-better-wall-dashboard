@@ -75,8 +75,8 @@ export interface BarButton {
   /** Grid columns of the popup the button opens. */
   columns: number;
   tiles: Tile[];
-  /** Its popup of tiles, or the intercom's own whose camera `entity` is; missing from an older backend. */
-  opens?: 'tiles' | 'intercom';
+  /** Its popup of tiles, the intercom's own whose camera `entity` is, or Music Assistant's for its player `entity`; missing from an older backend. */
+  opens?: 'tiles' | 'intercom' | 'music_assistant';
   entity?: EntityId;
   /** For an intercom: a ring opens its popup; missing from an older backend. */
   open_on_ring?: boolean;

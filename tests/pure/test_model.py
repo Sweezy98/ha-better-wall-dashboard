@@ -149,6 +149,16 @@ def test_a_button_opens_its_tiles_unless_it_names_an_intercom() -> None:
     assert (bad["opens"], bad["entity"]) == ("tiles", "")
 
 
+def test_a_button_can_open_music_assistant() -> None:
+    (button,) = model.normalize_dashboard(
+        {"buttons": [{"opens": "music_assistant", "entity": "media_player.kitchen"}]}
+    )["buttons"]
+    assert (button["opens"], button["entity"]) == (
+        "music_assistant",
+        "media_player.kitchen",
+    )
+
+
 def test_an_intercom_button_keeps_only_what_can_be_hidden() -> None:
     """Unknown items go, known ones keep their own order, and none is twice."""
     old, button = model.normalize_dashboard(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatLayout, layoutChannels, parseLayout, reportedSpeakers, soundingLayout, sourceChannels, speakerStates } from './speakers';
+import { formatLayout, layoutChannels, parseLayout, soundingLayout, sourceChannels, speakerStates } from './speakers';
 
 const cinema = parseLayout('7.4.4')!;
 const active = (states: Record<string, string>) =>
@@ -84,22 +84,5 @@ describe('speakers', () => {
     expect(sourceChannels(undefined, '7.1.4')).toEqual({ front: 3, surround: 4, lfe: 1, heights: 4 });
     expect(sourceChannels('2.0')).toEqual({ front: 2, surround: 0, lfe: 0, heights: 0 });
     expect(sourceChannels('PCM')).toBeNull();
-  });
-
-  it('takes the receiver at its word where it says which speakers play', () => {
-    const playing = ['FL', 'FR', 'C', 'SW', 'SL', 'SR', 'SBL', 'SBR', 'FHL', 'FHR', 'RHL', 'RHR'];
-    expect(active(speakerStates(cinema, { on: true, mode: 'Stereo', playing }))).toHaveLength(15);
-    expect(active(speakerStates(cinema, { on: true, mode: 'Dolby Atmos', playing: ['FL', 'FR'] }))).toEqual(['FL', 'FR']);
-    expect(active(speakerStates(cinema, { on: true, mode: 'Movie', playing: ['FL', 'FR', 'SB', 'ch12'] }))).toEqual([
-      'FL',
-      'FR',
-      'SBL',
-      'SBR',
-    ]);
-    // Nothing it names that it means: read as before.
-    expect(active(speakerStates(cinema, { on: true, mode: 'Stereo', playing: ['ch12'] }))).toEqual(['FL', 'FR']);
-    expect(new Set(Object.values(speakerStates(cinema, { on: false, playing })))).toEqual(new Set(['unpowered']));
-    expect(reportedSpeakers(['TFL', 'tfr', 'SW'])).toEqual(['FHL', 'FHR', 'SW1', 'SW2', 'SW3', 'SW4']);
-    expect(reportedSpeakers([])).toBeNull();
   });
 });

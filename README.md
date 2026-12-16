@@ -110,6 +110,9 @@ Picked from a library in the editor; each offers only the entities it can work w
   **player to play on** — any of Music Assistant's, remembered by the tablet, with a button to move
   what plays there — and the **library**: playlists, albums, artists, tracks and radio as covers
   to play with a tap or add to the queue, and a search through the library and its providers.
+  Covers Music Assistant serves from its own address come through Home Assistant, so they show on a
+  dashboard opened over HTTPS or from outside the house too. A bottom-bar button can open the same
+  details straight away.
   **Party mode** switches Music Assistant's Party plugin's guest access on and off; while it is on,
   its **join code** is on the tile for guests to scan, shown large on a tap, and sent to a
   Chromecast in one more — drawn as a card the TV shows.
@@ -136,9 +139,8 @@ A **double tap** opens the whole system on one screen, with its own power button
   the brand's own logo where [custom-brand-icons] or [Simple Icons] is installed),
   an app or input of an LG TV (it lists its installed ones itself), or a script or scene.
 - **Audio**: the sound mode — where the receiver gives only the source's channels (*3/4/.1*), the
-  speakers they land on in your room (*7.4*) — the source's channels (*7.1*), the speakers playing
-  (*7.1.4*), decoder, input signal and sample rate where the receiver reports them (hidden while it
-  is off); the **volume** with quieter, mute and
+  speakers they land on in your room (*7.4*) — the source's channels (*7.1*), decoder, input signal
+  and sample rate where the receiver reports them (hidden while it is off); the **volume** with quieter, mute and
   louder; **night mode**; and a **remote** for what is being watched — the streaming box, or the
   TV on one of its own apps (Android TV Remote, LG webOS) — found by itself, gone while all is off.
 - **Video**, where the receiver reports it: the signal in and out (*4K · 60 Hz*), HDR (*Dolby
@@ -146,9 +148,8 @@ A **double tap** opens the whole system on one screen, with its own power button
   where in and out agree, *in → out* where the receiver changes it. The tile wears the HDR as a badge.
 - **The room in 3D**: your speakers — any layout from 2.0 to 9.4.6, with front wides on stands
   for nine at ear height — where they stand, each aimed at the seat, lit while the receiver plays
-  through it — the very speakers the receiver says play, where it says so (the [Denon AVR (HACS)]
-  integration does); otherwise read from what it plays: Atmos, DTS:X and the upmixers fill them
-  all, stereo the front pair, a plain decoder the source's own channels. The height speakers hang high on the wall or sit round in the
+  through it: Atmos, DTS:X and the upmixers fill them all, stereo the front pair, a plain decoder
+  the source's own channels. The height speakers hang high on the wall or sit round in the
   ceiling, facing down — front and rear chosen on their own. A subwoofer whose outlet, or the
   receiver's own subwoofer output, is switched off is drawn switched off; with the receiver off,
   every speaker is. Optionally with an L-shaped or straight sofa, a listener on it — lying down
@@ -169,7 +170,8 @@ A **double tap** opens the whole system on one screen, with its own power button
 
 - **The button bar** along the bottom: up to five buttons, each opening a popup of tiles — or,
   where Fermax Blue is installed, an intercom's own details straight away, opened by a ring too
-  unless switched off, leaving out what you choose as the tile does.
+  unless switched off, leaving out what you choose as the tile does — or, where Music Assistant is
+  installed, Music Assistant's details for a player of your choice, as its tile opens them.
 - **The background** is a picture — the built-in one, your own, or one from the media library —
   or a plain colour, darkened and blurred as you like.
 - **It looks after itself on the wall.** While Home Assistant restarts it says so and reconnects
@@ -266,16 +268,23 @@ For a Denon or Marantz receiver, Home Assistant's own [Denon AVR] integration gi
 dB and the sound mode, which is enough for Atmos, DTS:X, the upmixers and stereo. Which speakers a
 plain Dolby Digital or DTS source plays on needs its channels, which the [Denon AVR (HACS)]
 integration adds as sensors — the tile finds them on the receiver by itself, on its *Speakers*
-device too. With that integration the receiver also says which speakers play, which the room then
-shows as it is, and what it passes through for the picture: the video signal, HDR, colour format
-and depth.
+device too. With that integration the receiver also says what it passes through for the picture:
+the video signal, HDR, colour format and depth. (It reports which speakers play as well, but that
+report proved wrong on a real receiver, so the room reads them from the sound mode as before.)
 
 ### Music Assistant's party mode
 
 Party mode is Music Assistant's **Party** plugin: add it under Music Assistant's *Settings →
-Providers → Plugins*. The dashboard switches its guest access and reads the join link from Music
-Assistant through Home Assistant's own Music Assistant integration — nothing to enter. Anyone at a
-tablet can switch it, as anyone there can start the music. To show the code on a TV, a Google Cast
+Providers → Plugins*. The dashboard reads the join link from Music Assistant through Home
+Assistant's own Music Assistant integration — nothing to enter — and shows the code within a few
+seconds of guest access being switched on, there or in Music Assistant itself.
+
+Switching it **from the tablet** needs one thing more: Home Assistant's connection to Music
+Assistant is a service account that may not change Music Assistant's settings. Create a long-lived
+token for a Music Assistant administrator (in Music Assistant, under your profile) and enter it in
+*Settings → Devices & services → Better Wall Dashboard → Configure*. It stays in Home Assistant and
+is never sent to a tablet. Anyone at a tablet can then switch party mode, as anyone there can start
+the music. To show the code on a TV, a Google Cast
 device must be in Home Assistant (the [Google Cast] integration); the picture is served by Home
 Assistant behind its login, on a link signed for that cast.
 

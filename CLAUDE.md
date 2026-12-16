@@ -504,9 +504,8 @@ says so on purpose.
 - Which speakers play is derived where it is not reported: upmixers and object
   formats fill all, stereo the front pair (subwoofers silent), a plain decoder
   the source's own channels. A mode that says neither is `unknown`, never a guess.
-  Since `denon_avr` 1.3 the receiver reports it: `active_speakers` ("7.1.4", the
-  names in its `channels` attribute -- "SW" for every sub, "SB" for the back
-  pair, unmapped positions as "chN"), taken at its word. It also reports
+  `denon_avr` 1.3 reports `active_speakers` too ("7.1.4", names in `channels`),
+  but it was **wrong** on a real AVC-X6500H: do not use it. It also reports
   `input_channels`, `video_input`/`video_output` ("4K:60Hz"), `hdr_input`/
   `hdr_output` ("---" for none), `color_space_*` ("ycbcr_422") and
   `pixel_depth_*` ("bit_12").
@@ -522,8 +521,16 @@ says so on purpose.
 - **Music Assistant's Party plugin** answers its join link only through Music
   Assistant's own API (`party/url`), which the browser cannot reach with Home
   Assistant's login. Home Assistant's integration keeps a connected client as
-  `entry.runtime_data.mass`: the backend asks through it (`send_command`), and
-  switches guest access with `config/providers/save` (values are merged).
+  `entry.runtime_data.mass`: the backend reads through it (`send_command`).
+  That client is a SERVICE-role account: `config/providers/save` answers "You do
+  not have permission". Writing takes an MA admin's long-lived token (our
+  options flow), on a connection of its own (`MusicAssistantClient(url,
+  session, token=...)`, `url` from the MA entry's data; values are merged).
+- **Music Assistant names pictures by its own address** (`entity_picture`
+  `http://<ip>:8095/imageproxy/...`): blocked on an HTTPS dashboard (here via
+  Cloudflare). Prefer `entity_picture_local`, as Home Assistant's frontend does;
+  library covers go through a proxy view by links signed per user
+  (`async_sign_path` signs the query too).
 - To cast a picture, serve it from an authenticated `HomeAssistantView` and play
   it by its relative path: the cast integration signs the path itself.
 - **Moon** integration: `sensor.moon_phase`, eight named states; compute the shape

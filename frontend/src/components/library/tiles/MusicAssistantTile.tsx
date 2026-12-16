@@ -12,7 +12,7 @@ import MusicAssistantPopup from '../../popups/musicAssistant/MusicAssistantPopup
 import PartyQrPopup from '../../popups/musicAssistant/PartyQrPopup';
 import { useEntity, useT } from '../../../hooks/useHa';
 import { useAudio, usePlayerArt } from '../../../hooks/useMedia';
-import { useMusicPlayers, useParty, useTarget } from '../../../hooks/useMusicAssistant';
+import { useMusicAssistant } from '../../../hooks/useMusicAssistant';
 import { pressedInside } from '../../../lib/dom';
 import { missingState } from '../../../lib/format';
 import { playerOn } from '../../../lib/media';
@@ -193,13 +193,12 @@ const StyledMusic = styled(StyledTile)`
 const MusicAssistantTile: React.FC<TileProps> = ({ tile }) => {
   const t = useT();
   const theme = useTheme();
-  const players = useMusicPlayers();
-  const [target, setTarget] = useTarget(tile.id, tile.entity, players);
+  const music = useMusicAssistant(tile.id, tile.entity);
+  const { target, party } = music;
   const player = useEntity(target || undefined);
   const on = playerOn(player);
   const art = usePlayerArt(on ? target : undefined);
   const audio = useAudio(target, 'percent', '', '');
-  const { party, entryId, busy, error, setEnabled } = useParty(tile.entity || undefined);
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -275,20 +274,7 @@ const MusicAssistantTile: React.FC<TileProps> = ({ tile }) => {
         </div>
       </StyledMusic>
       {/* Beside the tile, not in it: its class rules would reach into the popup. */}
-      <MusicAssistantPopup
-        open={open}
-        onClose={() => setOpen(false)}
-        name={name}
-        target={target}
-        players={players}
-        onTarget={setTarget}
-        entryId={entryId}
-        party={party}
-        partyBusy={busy}
-        partyError={error}
-        onParty={setEnabled}
-        onShowCode={() => setCode(true)}
-      />
+      <MusicAssistantPopup open={open} onClose={() => setOpen(false)} name={name} music={music} />
       {party.url && <PartyQrPopup open={code} onClose={() => setCode(false)} url={party.url} title={t('music_party')} />}
     </>
   );

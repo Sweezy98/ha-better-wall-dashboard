@@ -9,5 +9,19 @@
     "abort": {
       "single_instance_allowed": "Better Wall Dashboard ist bereits eingerichtet. Weitere Dashboards werden im Editor des Dashboards angelegt."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Better Wall Dashboard",
+        "description": "Alles andere wird im Dashboard selbst eingerichtet. Dies ist für den Partymodus von Music Assistant: ihn vom Tablet aus umzuschalten braucht das Token eines Music-Assistant-Administrators, weil die eigene Verbindung von Home Assistant zu Music Assistant dessen Einstellungen nicht ändern darf. Erstelle es in Music Assistant in deinem Profil unter Langlebige Zugriffstokens. Es bleibt in Home Assistant und wird nie an ein Tablet gesendet.",
+        "data": {
+          "music_assistant_token": "Token eines Music-Assistant-Administrators"
+        },
+        "data_description": {
+          "music_assistant_token": "Leer lassen, um den Partymodus nur in Music Assistant selbst umzuschalten."
+        }
+      }
+    }
   }
 }

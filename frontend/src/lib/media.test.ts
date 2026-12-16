@@ -13,6 +13,7 @@ import {
   formatHdr,
   formatPixelDepth,
   formatVideoSignal,
+  playerPicture,
   hdrKind,
   formatPlayTime,
   mediaFeatures,
@@ -144,6 +145,14 @@ describe('media', () => {
       hdrIn: 'sensor.receiver_hdr_input',
     });
     expect(audioSensors('media_player.receiver', registry)).toEqual({ hdrIn: 'sensor.receiver_hdr_input' });
+  });
+
+  it("takes Home Assistant's proxied picture over a server's own address", () => {
+    expect(
+      playerPicture({ entity_picture: 'http://10.0.0.2:8095/imageproxy/x', entity_picture_local: '/api/media_player_proxy/p?token=1' })
+    ).toBe('/api/media_player_proxy/p?token=1');
+    expect(playerPicture({ entity_picture: '/api/media_player_proxy/p' })).toBe('/api/media_player_proxy/p');
+    expect(playerPicture({})).toBeUndefined();
   });
 
   it('words the picture as people say it', () => {

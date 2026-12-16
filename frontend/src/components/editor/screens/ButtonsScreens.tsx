@@ -9,6 +9,7 @@ import IntercomHideFields from '../IntercomOptions';
 import { CheckField, EntityField, IconField, ListControls, NumberField, SelectField, TextField } from '../fields';
 import { useOfferedTiles } from '../useOfferedTiles';
 import { FERMAX_BLUE } from '../../../lib/intercom';
+import { MUSIC_ASSISTANT } from '../../../lib/musicAssistant';
 import { StyledRow } from '../fields.styled';
 import { StyledFieldset, StyledList } from '../editor.styled';
 import { ScreenTitle, type ScreenProps } from './common';
@@ -30,7 +31,11 @@ export const ButtonsScreen: React.FC<ScreenProps> = ({ draft, update, open }) =>
                 <span className='text'>
                   <span>{button.name || t('button_n', { n: index + 1 })}</span>
                   <span className='secondary'>
-                    {button.opens === 'intercom' ? t('button_opens_intercom') : t('tiles_count', { count: button.tiles.length })}
+                    {button.opens === 'intercom'
+                      ? t('button_opens_intercom')
+                      : button.opens === 'music_assistant'
+                        ? t('button_opens_music')
+                        : t('tiles_count', { count: button.tiles.length })}
                   </span>
                 </span>
               </button>
@@ -61,14 +66,19 @@ export const ButtonsScreen: React.FC<ScreenProps> = ({ draft, update, open }) =>
   );
 };
 
-/** One button: how it looks in the bar, and what it opens -- its popup of tiles, or an intercom's. */
+/** One button: how it looks in the bar, and what it opens -- its popup of tiles, an intercom's, or Music Assistant's. */
 export const ButtonScreen: React.FC<ScreenProps & { button: number }> = ({ draft, update, button: index }) => {
   const t = useT();
   const button = draft.buttons[index];
   const set = (patch: Partial<BarButton>) => update({ ...draft, buttons: replaceAt(draft.buttons, index, { ...button, ...patch }) });
   // Offered only where Fermax Blue is installed, as its tile is; kept for a button already set to it.
-  const intercomOffered = useOfferedTiles().some(entry => entry.type === 'intercom');
+  const offered = useOfferedTiles();
+  const intercomOffered = offered.some(entry => entry.type === 'intercom');
+  // The same for Music Assistant.
+  const musicOffered = offered.some(entry => entry.type === 'music_assistant');
   const intercom = button.opens === 'intercom';
+  const music = button.opens === 'music_assistant';
+  const opens = button.opens ?? 'tiles';
   return (
     <>
       <ScreenTitle title={button.name || t('button_n', { n: index + 1 })} lead={t('lead_button')} />
@@ -77,23 +87,39 @@ export const ButtonScreen: React.FC<ScreenProps & { button: number }> = ({ draft
           <TextField label={t('name')} value={button.name} onChange={name => set({ name })} />
           <IconField label={t('icon')} value={button.icon} onChange={icon => set({ icon })} />
         </StyledRow>
-        {(intercomOffered || intercom) && (
+        {(intercomOffered || intercom || musicOffered || music) && (
           <SelectField
             label={t('button_opens')}
-            value={intercom ? 'intercom' : 'tiles'}
+            value={opens}
             options={[
               { value: 'tiles', label: t('button_opens_tiles') },
-              { value: 'intercom', label: t('button_opens_intercom') },
+              ...(intercomOffered || intercom ? [{ value: 'intercom', label: t('button_opens_intercom') }] : []),
+              ...(musicOffered || music ? [{ value: 'music_assistant', label: t('button_opens_music') }] : []),
             ]}
-            onChange={opens =>
-              opens === 'intercom'
-                ? // The camera of an intercom tile already in its popup, if there is one.
-                  set({ opens, entity: button.entity || button.tiles.find(tile => tile.type === 'intercom')?.entity || '' })
+            onChange={next =>
+              next === 'intercom' || next === 'music_assistant'
+                ? // The entity of such a tile already in its popup, if there is one.
+                  set({
+                    opens: next,
+                    entity:
+                      (button.opens === next ? button.entity : '') ||
+                      button.tiles.find(tile => tile.type === (next === 'intercom' ? 'intercom' : 'music_assistant'))?.entity ||
+                      '',
+                  })
                 : set({ opens: 'tiles' })
             }
           />
         )}
-        {intercom ? (
+        {music ? (
+          <EntityField
+            label={t('button_music')}
+            hint={t('button_music_hint')}
+            value={button.entity ?? ''}
+            domains={['media_player']}
+            integration={MUSIC_ASSISTANT}
+            onChange={entity => set({ entity })}
+          />
+        ) : intercom ? (
           <>
             <EntityField
               label={t('button_intercom')}
@@ -122,7 +148,7 @@ export const ButtonScreen: React.FC<ScreenProps & { button: number }> = ({ draft
           />
         )}
       </StyledFieldset>
-      {!intercom && (
+      {!intercom && !music && (
         <StyledFieldset>
           <h3>{t('tiles')}</h3>
           <TileListEditor tiles={button.tiles} columns={button.columns} rows={LIMITS.sectionCells} onChange={tiles => set({ tiles })} />

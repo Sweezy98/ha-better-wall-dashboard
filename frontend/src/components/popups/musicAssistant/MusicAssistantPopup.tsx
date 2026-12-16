@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import styled, { useTheme } from 'styled-components';
 import { u } from '../../../themes/default.theme';
 import { pressable } from '../../../themes/interaction';
@@ -11,9 +11,10 @@ import MediaTimeline from '../media/MediaTimeline';
 import VolumeCard from '../media/VolumeCard';
 import { useCallService, useEntity, useHassUrl, useT } from '../../../hooks/useHa';
 import { useAudio, usePlayerArt } from '../../../hooks/useMedia';
-import { useMusicLibrary } from '../../../hooks/useMusicAssistant';
+import { useMusicLibrary, useSignedImages, type MusicAssistantState, type PartyError } from '../../../hooks/useMusicAssistant';
+import PartyQrPopup from './PartyQrPopup';
 import { playerOn } from '../../../lib/media';
-import { LIBRARY_KINDS, type LibraryKind, type MusicItem, type PartyState } from '../../../lib/musicAssistant';
+import { LIBRARY_KINDS, type LibraryKind, type MusicItem } from '../../../lib/musicAssistant';
 import type { TranslationKey } from '../../../lib/i18n';
 
 /**
@@ -267,15 +268,16 @@ const KIND_LABELS: Record<LibraryKind, TranslationKey> = {
   radio: 'music_radio',
 };
 
-const Item: React.FC<{ item: MusicItem; kind: LibraryKind; onPlay: (item: MusicItem, enqueue: 'play' | 'add') => void }> = ({
-  item,
-  kind,
-  onPlay,
-}) => {
+const Item: React.FC<{
+  item: MusicItem;
+  kind: LibraryKind;
+  image: string | undefined;
+  onPlay: (item: MusicItem, enqueue: 'play' | 'add') => void;
+}> = ({ item, kind, image: picture, onPlay }) => {
   const t = useT();
   const join = useHassUrl();
   const [failed, setFailed] = useState(false);
-  const image = item.image && item.image.startsWith('/') && join ? join(item.image) : item.image;
+  const image = picture && picture.startsWith('/') && join ? join(picture) : picture;
   return (
     <StyledItem>
       <button type='button' className='play' onClick={() => onPlay(item, 'play')} aria-label={`${t('media_play')}: ${item.name}`}>
@@ -351,15 +353,7 @@ interface MusicAssistantPopupProps {
   open: boolean;
   onClose: () => void;
   name: string;
-  target: string;
-  players: string[];
-  onTarget: (player: string) => void;
-  entryId: string | null;
-  party: PartyState;
-  partyBusy: boolean;
-  partyError: string | null;
-  onParty: (enabled: boolean) => void;
-  onShowCode: () => void;
+  music: MusicAssistantState;
 }
 
 /**
@@ -368,60 +362,38 @@ interface MusicAssistantPopupProps {
  * the library to play from: playlists, albums, artists, tracks and radio, or
  * whatever a search finds.
  */
-const MusicAssistantPopup: React.FC<MusicAssistantPopupProps> = ({
-  open,
-  onClose,
-  name,
-  target,
-  players,
-  onTarget,
-  entryId,
-  party,
-  partyBusy,
-  partyError,
-  onParty,
-  onShowCode,
-}) => {
+const MusicAssistantPopup: React.FC<MusicAssistantPopupProps> = ({ open, onClose, name, music }) => {
   const theme = useTheme();
-  const player = useEntity(target);
-  const subtitle = (player?.attributes.friendly_name as string | undefined) ?? target;
+  const player = useEntity(music.target);
+  const [code, setCode] = useState(false);
+  const subtitle = (player?.attributes.friendly_name as string | undefined) ?? music.target;
   return (
-    <Popup
-      open={open}
-      onClose={onClose}
-      title={name}
-      subtitle={subtitle}
-      icon='mdi:music-box-multiple'
-      iconColor={theme.colors.accent}
-      full
-      fixedBody
-    >
-      <Body
-        target={target}
-        players={players}
-        onTarget={onTarget}
-        entryId={entryId}
-        party={party}
-        partyBusy={partyBusy}
-        partyError={partyError}
-        onParty={onParty}
-        onShowCode={onShowCode}
-      />
-    </Popup>
+    <>
+      <Popup
+        open={open}
+        onClose={onClose}
+        title={name}
+        subtitle={subtitle}
+        icon='mdi:music-box-multiple'
+        iconColor={theme.colors.accent}
+        full
+        fixedBody
+      >
+        <Body music={music} onShowCode={() => setCode(true)} />
+      </Popup>
+      {music.party.url && <PartyQrPopup open={open && code} onClose={() => setCode(false)} url={music.party.url} title={name} />}
+    </>
   );
 };
 
-const Body: React.FC<Omit<MusicAssistantPopupProps, 'open' | 'onClose' | 'name'>> = ({
-  target,
-  players,
-  onTarget,
-  entryId,
-  party,
-  partyBusy,
-  partyError,
-  onParty,
-  onShowCode,
-}) => {
+/** Why party mode could not be switched, in words a guest at the tablet can pass on. */
+const partyErrorKey = (error: PartyError): TranslationKey =>
+  error.code === 'needs_token' ? 'music_party_needs_token' : error.code === 'no_party' ? 'music_party_no_plugin' : 'music_party_failed';
+
+const Body: React.FC<{ music: MusicAssistantState; onShowCode: () => void }> = ({ music, onShowCode }) => {
+  const { target, players, setTarget: onTarget, entryId, party, busy: partyBusy, error: partyError, setEnabled: onParty, refresh } = music;
+  // Opened: party mode as it is now, not as it was at the last poll.
+  useEffect(() => refresh(), [refresh]);
   const t = useT();
   const theme = useTheme();
   const callService = useCallService();
@@ -433,6 +405,8 @@ const Body: React.FC<Omit<MusicAssistantPopupProps, 'open' | 'onClose' | 'name'>
   const [kind, setKind] = useState<LibraryKind>('playlist');
   const [query, setQuery] = useState('');
   const { items, loading, failed: libraryFailed } = useMusicLibrary(entryId, kind, query);
+  // Music Assistant's own addresses for its covers, signed through the integration.
+  const images = useSignedImages(items.map(item => item.image).filter((image): image is string => Boolean(image)));
   const attributes = (player?.attributes ?? {}) as Record<string, unknown>;
 
   const play = (item: MusicItem, enqueue: 'play' | 'add') =>
@@ -476,7 +450,15 @@ const Body: React.FC<Omit<MusicAssistantPopupProps, 'open' | 'onClose' | 'name'>
             <div className='bubbles'>
               <Bubble
                 name={t('music_party_mode')}
-                state={partyBusy ? t('music_party_switching') : partyError ? partyError : party.enabled ? t('music_party_on') : t('off')}
+                state={
+                  partyBusy
+                    ? t('music_party_switching')
+                    : partyError
+                      ? t(partyErrorKey(partyError))
+                      : party.enabled
+                        ? t('music_party_on')
+                        : t('off')
+                }
                 icon='mdi:party-popper'
                 iconColor={party.enabled ? theme.colors.warm : undefined}
                 active={party.enabled}
@@ -505,7 +487,7 @@ const Body: React.FC<Omit<MusicAssistantPopupProps, 'open' | 'onClose' | 'name'>
         </div>
         <div className='grid'>
           {items.map(item => (
-            <Item key={item.uri} item={item} kind={kind} onPlay={play} />
+            <Item key={item.uri} item={item} kind={kind} image={item.image && (images[item.image] || undefined)} onPlay={play} />
           ))}
           {!entryId && <span className='empty'>{t('not_found')}</span>}
           {entryId && loading && items.length === 0 && <span className='empty'>{t('music_loading')}</span>}

@@ -9,5 +9,19 @@
     "abort": {
       "single_instance_allowed": "Better Wall Dashboard is already set up. Add more dashboards from the dashboard's own editor."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Better Wall Dashboard",
+        "description": "Everything else is set up on the dashboard itself. This is for Music Assistant's party mode: switching it from a tablet needs a token of a Music Assistant administrator, because Home Assistant's own connection to Music Assistant may not change its settings. Create one in Music Assistant under your profile, then Long-lived access tokens. It is kept in Home Assistant and never sent to a tablet.",
+        "data": {
+          "music_assistant_token": "Music Assistant administrator token"
+        },
+        "data_description": {
+          "music_assistant_token": "Leave empty to switch party mode only in Music Assistant itself."
+        }
+      }
+    }
   }
 }

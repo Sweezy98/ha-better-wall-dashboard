@@ -45,8 +45,9 @@ BACKGROUND_MODES: Final = ("image", "color")
 RULE_TYPES: Final = ("state", "numeric", "time", "sun", "home")
 MAX_RULES: Final = 6
 MAX_BUTTONS: Final = 5
-# What a bottom-bar button opens: its own popup of tiles, or an intercom's.
-BUTTON_OPENS: Final = ("tiles", "intercom")
+# What a bottom-bar button opens: its own popup of tiles, an intercom's, or
+# Music Assistant's (added later; an older frontend reads it as tiles).
+BUTTON_OPENS: Final = ("tiles", "intercom", "music_assistant")
 # What an intercom's details can leave out.
 INTERCOM_HIDE: Final = ("f1", "call_guard", "wifi", "connection")
 MAX_SECTION_STATUS: Final = 2

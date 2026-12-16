@@ -748,7 +748,6 @@ const en = {
   intercom_hide_connection: 'No connection status in the details',
   intercom_opened: 'Opened {time}',
   intercom_waking: 'Waking the camera…',
-  media_active_speakers: 'Speakers playing',
   media_video_info: 'Video',
   media_video_input: 'Video in',
   media_video_output: 'Video out',
@@ -786,6 +785,12 @@ const en = {
   music_party_cast_failed: 'Could not cast',
   music_party_cast_title: 'Join the party!',
   music_party_cast_line: 'Scan the code with your phone and add your songs to the queue.',
+  button_opens_music: 'Music Assistant',
+  button_music: 'Music Assistant player',
+  button_music_hint: "The player to start with. The button opens Music Assistant's details straight away, as a tap on its tile does.",
+  music_party_needs_token: "Needs a Music Assistant admin token in the integration's options",
+  music_party_no_plugin: "Music Assistant's Party plugin is not set up",
+  music_party_failed: 'Music Assistant refused the change',
 };
 
 export type TranslationKey = keyof typeof en;
@@ -1529,7 +1534,6 @@ const de: Record<TranslationKey, string> = {
   intercom_hide_connection: 'Kein Verbindungsstatus in den Details',
   intercom_opened: 'Geöffnet {time}',
   intercom_waking: 'Kamera wird geweckt…',
-  media_active_speakers: 'Aktive Lautsprecher',
   media_video_info: 'Video',
   media_video_input: 'Video-Eingang',
   media_video_output: 'Video-Ausgang',
@@ -1567,6 +1571,12 @@ const de: Record<TranslationKey, string> = {
   music_party_cast_failed: 'Senden fehlgeschlagen',
   music_party_cast_title: 'Mach mit bei der Party!',
   music_party_cast_line: 'Code mit dem Handy scannen und eigene Songs zur Warteschlange hinzufügen.',
+  button_opens_music: 'Music Assistant',
+  button_music: 'Music-Assistant-Player',
+  button_music_hint: 'Der Player für den Anfang. Die Taste öffnet die Details von Music Assistant direkt, wie ein Tipp auf seine Kachel.',
+  music_party_needs_token: 'Braucht ein Admin-Token von Music Assistant in den Optionen der Integration',
+  music_party_no_plugin: 'Das Party-Plugin von Music Assistant ist nicht eingerichtet',
+  music_party_failed: 'Music Assistant hat die Änderung abgelehnt',
 };
 
 export const TRANSLATIONS: Record<string, Record<TranslationKey, string>> = { en, de };

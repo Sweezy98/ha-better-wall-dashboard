@@ -45,6 +45,17 @@ export function playerOn(player: PlayerLike | undefined): boolean {
   return Boolean(player) && !OFF_STATES.includes(player!.state);
 }
 
+/**
+ * The picture of what a player plays: Home Assistant's proxied copy where it
+ * offers one (`entity_picture_local`), else its own.
+ */
+export function playerPicture(attributes: Record<string, unknown> | undefined): string | undefined {
+  const local = attributes?.entity_picture_local;
+  const own = attributes?.entity_picture;
+  if (typeof local === 'string' && local) return local;
+  return typeof own === 'string' && own ? own : undefined;
+}
+
 /** How much a player has to show: playing beats paused beats a title beats merely on. */
 function rank(player: PlayerLike | undefined): number {
   if (!playerOn(player)) return 0;
@@ -228,8 +239,6 @@ export const DENON_SENSORS = {
   soundMode: 'sound_mode',
   /** The source's channels as a layout ("5.1"), its channels by name in `channels`. */
   inputChannels: 'input_channels',
-  /** The speakers that play now, reported by the receiver: "7.1.4", by name in `channels`. */
-  activeSpeakers: 'active_speakers',
   videoIn: 'video_input',
   videoOut: 'video_output',
   hdrIn: 'hdr_input',

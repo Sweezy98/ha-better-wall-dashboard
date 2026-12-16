@@ -8,8 +8,9 @@
  * Digital, DTS, multi-channel PCM, Direct -- the channels the source has,
  * read from its format ("3/4/.1", "5.1"). A mode this cannot read plays
  * the source's own channels where the format is known, and is `unknown`
- * otherwise, never a guess. A receiver that does say which speakers play --
- * Denon's HACS integration reports them by name -- is taken at its word.
+ * otherwise, never a guess. Denon's HACS integration also reports which
+ * speakers it plays on, but that report was found wrong on a real receiver:
+ * it is not used.
  */
 
 export type Channel =
@@ -178,45 +179,6 @@ export interface SoundInfo {
   mode?: string;
   /** The source's channels, e.g. "3/4/.1". */
   format?: string;
-  /** The speakers the receiver itself says play, by its names ("FL", "SW", "FHL"); empty or missing where it says none. */
-  playing?: string[];
-}
-
-/** The receiver's speaker names on this room's: one surround back or subwoofer stands for the pair or all, Dolby's own names for the heights. */
-const REPORTED: Record<string, Channel[]> = {
-  SB: ['SBL', 'SBR'],
-  SW: SUBS,
-  SW1: ['SW1'],
-  SW2: ['SW2'],
-  SW3: ['SW3'],
-  SW4: ['SW4'],
-  TFL: ['FHL'],
-  TFR: ['FHR'],
-  FDL: ['FHL'],
-  FDR: ['FHR'],
-  TRL: ['RHL'],
-  TRR: ['RHR'],
-  BDL: ['RHL'],
-  BDR: ['RHR'],
-  RHL: ['RHL'],
-  RHR: ['RHR'],
-  SDL: ['TML'],
-  SDR: ['TMR'],
-  CH: ['TML', 'TMR'],
-};
-
-const NAMED = new Set<string>(['FL', 'FR', 'C', 'FWL', 'FWR', 'SL', 'SR', 'SBL', 'SBR', 'FHL', 'FHR', 'TML', 'TMR', 'RHL', 'RHR']);
-
-/** The speakers a receiver names, as this room's channels; null where it names none it means. */
-export function reportedSpeakers(names: string[] | undefined): Channel[] | null {
-  if (!names?.length) return null;
-  const channels = new Set<Channel>();
-  for (const raw of names) {
-    const name = String(raw).trim().toUpperCase();
-    if (NAMED.has(name)) channels.add(name as Channel);
-    for (const channel of REPORTED[name] ?? []) channels.add(channel);
-  }
-  return channels.size ? [...channels] : null;
 }
 
 /**
@@ -231,18 +193,15 @@ export function speakerStates(layout: SpeakerLayout, sound: SoundInfo, unpowered
   // A mode that is itself a channel count -- "3/4/.1" -- plays those channels.
   const how = sound.on && !read && (sourceChannels(sound.format) || isChannelFormat(sound.mode)) ? 'source' : read;
   const source = how === 'source' ? sourceChannels(sound.format, sound.mode) : null;
-  const reported = sound.on ? reportedSpeakers(sound.playing) : null;
   const sounding: Channel[] | null = !sound.on
     ? []
-    : reported
-      ? reported
-      : how === 'all'
-        ? channels
-        : how === 'stereo'
-          ? ['FL', 'FR']
-          : source
-            ? sourceSpeakers(source)
-            : null;
+    : how === 'all'
+      ? channels
+      : how === 'stereo'
+        ? ['FL', 'FR']
+        : source
+          ? sourceSpeakers(source)
+          : null;
   const states: Record<string, SpeakerState> = {};
   // The receiver off, every speaker is: drawn as a sub without power is.
   if (!sound.on) return Object.fromEntries(channels.map(channel => [channel, 'unpowered']));

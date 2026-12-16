@@ -7,6 +7,8 @@ import Icon from '../base/icon/Icon';
 import Popup from '../base/popup/Popup';
 import TileGrid from '../library/TileGrid';
 import IntercomPopup from '../popups/intercom/IntercomPopup';
+import MusicAssistantPopup from '../popups/musicAssistant/MusicAssistantPopup';
+import { useMusicAssistant } from '../../hooks/useMusicAssistant';
 import { useT } from '../../hooks/useHa';
 import { useIntercomStatus, useRingPopup } from '../../hooks/useIntercom';
 import { intercomHidden } from '../../lib/intercom';
@@ -113,6 +115,20 @@ const IntercomButtonPopup: React.FC<ButtonPopupProps> = ({ button, open, onClose
   );
 };
 
+/** Music Assistant's details straight from the button, for the player it names. */
+const MusicButtonPopup: React.FC<ButtonPopupProps> = ({ button, open, onClose }) => {
+  const t = useT();
+  const music = useMusicAssistant(button.id, button.entity ?? '');
+  if (!button.entity) {
+    return (
+      <Popup open={open} onClose={onClose} title={button.name} icon={button.icon}>
+        <StyledEmpty>{t('not_found')}</StyledEmpty>
+      </Popup>
+    );
+  }
+  return <MusicAssistantPopup open={open} onClose={onClose} name={button.name || t('tile_music_assistant')} music={music} />;
+};
+
 const ButtonBar: React.FC<{ buttons: BarButton[] }> = ({ buttons }) => {
   const [open, setOpen] = useState<string | null>(null);
   const close = useCallback(() => setOpen(null), []);
@@ -126,7 +142,8 @@ const ButtonBar: React.FC<{ buttons: BarButton[] }> = ({ buttons }) => {
         </StyledBarButton>
       ))}
       {buttons.map(button => {
-        const ButtonPopup = button.opens === 'intercom' ? IntercomButtonPopup : TilesPopup;
+        const ButtonPopup =
+          button.opens === 'intercom' ? IntercomButtonPopup : button.opens === 'music_assistant' ? MusicButtonPopup : TilesPopup;
         return <ButtonPopup key={button.id} button={button} open={open === button.id} onClose={close} />;
       })}
     </StyledButtonBarContainer>
