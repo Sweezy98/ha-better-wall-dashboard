@@ -13,7 +13,7 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from . import ha_sidebar
+from . import ha_sidebar, music_assistant
 from .const import DOMAIN
 from .panel import async_remove_panel, async_setup_panel
 from .store import DashboardStore
@@ -29,6 +29,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # replaces itself harmlessly, but there is no reason to rely on that
     # across every reload.
     async_register_commands(hass)
+    music_assistant.async_register(hass)
     return True
 
 

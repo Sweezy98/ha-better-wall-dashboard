@@ -7,6 +7,7 @@ import { useOfferedTiles, usePickerEntities } from './useOfferedTiles';
 import BetterLightingOptions from './BetterLightingOptions';
 import TilePicker from './TilePicker';
 import MediaOptions from './MediaOptions';
+import IntercomHideFields from './IntercomOptions';
 import Icon from '../base/icon/Icon';
 import HaButton from './ha/HaButton';
 import { CheckField, ChipListField, EntityField, IconField, ListControls, NumberField, SelectField, TextField } from './fields';
@@ -218,6 +219,7 @@ const TileListEditor: React.FC<TileListEditorProps> = ({ tiles, columns, rows, o
                     value={tile.options.hide_picture === true}
                     onChange={hide_picture => set(index, { options: { ...tile.options, hide_picture } })}
                   />
+                  <IntercomHideFields value={tile.options.hide} onChange={hide => set(index, { options: { ...tile.options, hide } })} />
                 </>
               )}
             </div>

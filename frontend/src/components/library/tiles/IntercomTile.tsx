@@ -10,7 +10,7 @@ import { useCallService, useEntity, useHassUrl, useT } from '../../../hooks/useH
 import { useDoorName, useIntercomStatus, useRingPopup } from '../../../hooks/useIntercom';
 import { useArmed } from '../../../hooks/useArmed';
 import { pressedInside } from '../../../lib/dom';
-import { streamUrl } from '../../../lib/intercom';
+import { intercomHidden, streamUrl } from '../../../lib/intercom';
 
 const StyledIntercom = styled(StyledTile)`
   /* Asked how big it came out, in units (one to the em): see the end. */
@@ -261,7 +261,15 @@ const IntercomTile: React.FC<TileProps> = ({ tile }) => {
       </StyledIntercom>
       {/* Beside the tile, not in it: its class rules would reach into the popup. */}
       {entities && (
-        <IntercomPopup open={popup.shown} onClose={popup.close} entities={entities} name={name} subtitle={state} ringing={ringing} />
+        <IntercomPopup
+          open={popup.shown}
+          onClose={popup.close}
+          entities={entities}
+          name={name}
+          subtitle={state}
+          ringing={ringing}
+          hide={intercomHidden(tile.options.hide)}
+        />
       )}
     </>
   );

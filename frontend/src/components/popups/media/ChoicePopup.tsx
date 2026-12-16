@@ -20,10 +20,12 @@ interface ChoicePopupProps {
   options: string[];
   current: string | undefined;
   onChoose: (option: string) => void;
+  /** How an option reads, where its value is a key: a program's name for its key. */
+  label?: (option: string) => string;
 }
 
 /** The dashboard's own dropdown: the choices as bubbles, the current one ticked. */
-const ChoicePopup: React.FC<ChoicePopupProps> = ({ open, onClose, title, icon, options, current, onChoose }) => {
+const ChoicePopup: React.FC<ChoicePopupProps> = ({ open, onClose, title, icon, options, current, onChoose, label }) => {
   const theme = useTheme();
   return (
     <Popup open={open} onClose={onClose} title={title} icon={icon} width={40}>
@@ -31,7 +33,7 @@ const ChoicePopup: React.FC<ChoicePopupProps> = ({ open, onClose, title, icon, o
         {options.map(option => (
           <Bubble
             key={option}
-            name={option}
+            name={label ? label(option) : option}
             icon={icon}
             active={option === current}
             iconColor={option === current ? theme.colors.accent : undefined}

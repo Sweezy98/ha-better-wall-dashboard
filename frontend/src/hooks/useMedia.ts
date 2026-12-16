@@ -1,7 +1,21 @@
 import { useMemo } from 'react';
 import { useHass } from '@hakit/core';
 import { useEntity, useHassUrl, useLanguage } from './useHa';
-import { activePlayer, audioSensors, denonDb, playerOn, volumeInDb, type AudioSensor, type VolumeUnit } from '../lib/media';
+import {
+  activePlayer,
+  audioSensors,
+  denonDb,
+  formatColorSpace,
+  formatHdr,
+  formatPixelDepth,
+  formatVideoSignal,
+  hdrKind,
+  playerOn,
+  volumeInDb,
+  type AudioSensor,
+  type HdrKind,
+  type VolumeUnit,
+} from '../lib/media';
 import { formatNumber } from '../lib/format';
 
 /** Of several players, the one to show (see activePlayer); the tile re-renders when that changes, not with every state. */
@@ -23,7 +37,7 @@ export function usePlayerArt(entityId: string | undefined, ignored: string[] = [
 
 /** Denon's own sensors on the receiver's device, found once and compared as text so the lookup does not re-render. */
 function useAudioSensors(entityId: string): Partial<Record<AudioSensor, string>> {
-  const found = useHass(state => JSON.stringify(audioSensors(entityId, state.entitiesRegistryDisplay)));
+  const found = useHass(state => JSON.stringify(audioSensors(entityId, state.entitiesRegistryDisplay, state.devices)));
   return useMemo(() => JSON.parse(found) as Partial<Record<AudioSensor, string>>, [found]);
 }
 
@@ -52,6 +66,28 @@ export interface Audio {
   sampleRate?: string;
   /** The receiver's subwoofer output: false while switched off, undefined where unknown. */
   subOutput?: boolean;
+  /** The speakers the receiver says play, by its names; empty where it does not say. */
+  playing: string[];
+  /** The layout of those, as it writes it: "7.1.4". */
+  playingLayout?: string;
+  /** The source's channels as a layout, "5.1", where the receiver counts them. */
+  inputLayout?: string;
+}
+
+export interface VideoSide {
+  /** "4K · 60 Hz". */
+  signal?: string;
+  hdr?: string;
+  hdrKind?: HdrKind;
+  /** "YCbCr 4:2:2". */
+  color?: string;
+  /** "10 bit". */
+  depth?: string;
+}
+
+export interface Video {
+  input: VideoSide;
+  output: VideoSide;
 }
 
 /**
@@ -73,6 +109,8 @@ export function useAudio(entityId: string, unit: VolumeUnit, modeEntity: string,
   const signal = useEntity(sensors.signal);
   const sampleRate = useEntity(sensors.sampleRate);
   const subOutput = useEntity(subOutputEntity || sensors.subOutput);
+  const inputChannels = useEntity(sensors.inputChannels);
+  const activeSpeakers = useEntity(sensors.activeSpeakers);
 
   const attributes = (player?.attributes ?? {}) as Record<string, unknown>;
   const rawLevel = Number(attributes.volume_level);
@@ -100,5 +138,39 @@ export function useAudio(entityId: string, unit: VolumeUnit, modeEntity: string,
     signal: /[a-z]/i.test(signal?.state ?? '') ? reading(signal?.state) : undefined,
     sampleRate: reading(sampleRate?.state),
     subOutput: subOutput?.state === 'on' ? true : subOutput?.state === 'off' ? false : undefined,
+    playing: Array.isArray(activeSpeakers?.attributes.channels) ? (activeSpeakers.attributes.channels as string[]) : [],
+    playingLayout: layoutReading(activeSpeakers?.state),
+    inputLayout: layoutReading(inputChannels?.state),
+  };
+}
+
+/** A layout a receiver counts -- "7.1.4" -- and nothing else: "---" is none. */
+const layoutReading = (state: string | undefined) => (/^\d+\.\d+(\.\d+)?/.test(state?.trim() ?? '') ? state!.trim() : undefined);
+
+/**
+ * What the receiver passes through for the picture, where Denon's HACS
+ * integration reports it: the signal, its HDR, its colour format and depth,
+ * coming in and going out.
+ */
+export function useVideo(entityId: string): Video {
+  const sensors = useAudioSensors(entityId);
+  const videoIn = useEntity(sensors.videoIn);
+  const videoOut = useEntity(sensors.videoOut);
+  const hdrIn = useEntity(sensors.hdrIn);
+  const hdrOut = useEntity(sensors.hdrOut);
+  const colorIn = useEntity(sensors.colorIn);
+  const colorOut = useEntity(sensors.colorOut);
+  const depthIn = useEntity(sensors.depthIn);
+  const depthOut = useEntity(sensors.depthOut);
+  const side = (signal?: string, hdr?: string, color?: string, depth?: string): VideoSide => ({
+    signal: formatVideoSignal(signal),
+    hdr: formatHdr(hdr),
+    hdrKind: hdrKind(hdr),
+    color: formatColorSpace(color),
+    depth: formatPixelDepth(depth),
+  });
+  return {
+    input: side(videoIn?.state, hdrIn?.state, colorIn?.state, depthIn?.state),
+    output: side(videoOut?.state, hdrOut?.state, colorOut?.state, depthOut?.state),
   };
 }

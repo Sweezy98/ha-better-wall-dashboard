@@ -9,6 +9,10 @@ import CoverTile from './tiles/CoverTile';
 import AdaptiveCoverTile from './tiles/AdaptiveCoverTile';
 import MediaTile from './tiles/MediaTile';
 import IntercomTile from './tiles/IntercomTile';
+import { DishwasherTile, DryerTile, WasherTile } from './tiles/ApplianceTile';
+import MusicAssistantTile from './tiles/MusicAssistantTile';
+import { HOMECONNECT_WS } from '../../lib/appliance';
+import { MUSIC_ASSISTANT } from '../../lib/musicAssistant';
 
 export interface TileProps {
   tile: Tile;
@@ -135,5 +139,56 @@ export const LIBRARY: LibraryEntry[] = [
     pickerIntegration: 'fermax_blue',
   },
 ];
+
+/**
+ * The appliance's operation state, which every Home Connect appliance has
+ * and which says what it does: given that, the tile finds the rest on its
+ * device. Told apart from the other enum sensors by the states it can be in.
+ */
+const operationStates = (entities: Record<string, PickerEntity>, platformOf: (entityId: string) => string | undefined) =>
+  Object.keys(entities).filter(id => {
+    const options = entities[id].attributes.options;
+    return (
+      id.startsWith('sensor.') &&
+      platformOf(id) === HOMECONNECT_WS &&
+      Array.isArray(options) &&
+      options.includes('run') &&
+      options.includes('finished')
+    );
+  });
+
+const appliance = (type: 'dishwasher' | 'washer' | 'dryer', icon: string, component: React.FC<TileProps>): LibraryEntry => ({
+  // Given the appliance's operation state: the rest is found on its device.
+  type,
+  label: `tile_${type}`,
+  description: `tile_${type}_hint`,
+  icon,
+  component,
+  needsEntity: true,
+  domains: ['sensor'],
+  size: [1, 1],
+  integration: HOMECONNECT_WS,
+  pickerIntegration: HOMECONNECT_WS,
+  pickerEntities: operationStates,
+});
+
+LIBRARY.push(
+  appliance('dishwasher', 'mdi:dishwasher', DishwasherTile),
+  appliance('washer', 'mdi:washing-machine', WasherTile),
+  appliance('dryer', 'mdi:tumble-dryer', DryerTile),
+  {
+    // Given the player to start with; any of Music Assistant's can be chosen in its details.
+    type: 'music_assistant',
+    label: 'tile_music_assistant',
+    description: 'tile_music_assistant_hint',
+    icon: 'mdi:music-box-multiple',
+    component: MusicAssistantTile,
+    needsEntity: true,
+    domains: ['media_player'],
+    size: [2, 2],
+    integration: MUSIC_ASSISTANT,
+    pickerIntegration: MUSIC_ASSISTANT,
+  }
+);
 
 export const LIBRARY_BY_TYPE: Record<string, LibraryEntry> = Object.fromEntries(LIBRARY.map(entry => [entry.type, entry]));

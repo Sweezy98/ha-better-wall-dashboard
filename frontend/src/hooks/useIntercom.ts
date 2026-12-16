@@ -67,7 +67,7 @@ export function useIntercomStatus(cameraId: string | undefined): IntercomStatus 
               ? t('intercom_rang', { time: formatRelative(rang, language, now) })
               : t('intercom_never');
   const name = camera?.attributes.friendly_name as string | undefined;
-  const live = streaming || isWaking(preview?.state, now);
+  const live = streaming || isWaking(preview?.state, now, camera?.last_changed);
   return { entities, name, state, ringing, streaming, live, ring };
 }
 

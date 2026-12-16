@@ -39,12 +39,12 @@ const inEye = (x: number, y: number, size: number) => (x < 7 && y < 7) || (x >= 
 
 /**
  * A QR code in the dashboard's own style: round white dots and rounded eyes
- * on the popup's dark glass, and the Wi-Fi symbol in the middle -- which the
+ * on the popup's dark glass, and a symbol in the middle (Wi-Fi's, a party's) -- which the
  * highest error correction absorbs. The dots nearly touch on purpose: small
  * ones on dark were no longer read reliably. Light on dark is read by the
  * cameras of current phones; some older scanner apps want dark on light.
  */
-const WifiQr: React.FC<{ payload: string }> = ({ payload }) => {
+const WifiQr: React.FC<{ payload: string; icon?: string }> = ({ payload, icon = 'mdi:wifi' }) => {
   const { data, size } = useMemo(() => encode(payload, { ecc: 'H', border: 0 }), [payload]);
   // The middle fifth or so is left clear for the badge.
   const clear = Math.ceil(size * 0.26);
@@ -75,7 +75,7 @@ const WifiQr: React.FC<{ payload: string }> = ({ payload }) => {
         ))}
       </svg>
       <span className='badge'>
-        <Icon icon='mdi:wifi' />
+        <Icon icon={icon} />
       </span>
     </StyledQr>
   );

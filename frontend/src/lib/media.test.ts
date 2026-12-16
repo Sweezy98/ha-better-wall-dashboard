@@ -9,6 +9,11 @@ import {
   mediaConfig,
   audioSensors,
   denonDb,
+  formatColorSpace,
+  formatHdr,
+  formatPixelDepth,
+  formatVideoSignal,
+  hdrKind,
   formatPlayTime,
   mediaFeatures,
   mediaPresets,
@@ -109,6 +114,54 @@ describe('media', () => {
       volume: 'sensor.receiver_volume',
     });
     expect(audioSensors('media_player.unknown', registry)).toEqual({});
+  });
+
+  it("finds the receiver's sensors on a device hung under it too, its own first", () => {
+    const registry = {
+      'media_player.receiver': { entity_id: 'media_player.receiver', device_id: 'd1', platform: 'denon_avr' },
+      'switch.receiver_sub': {
+        entity_id: 'switch.receiver_sub',
+        device_id: 'speakers',
+        platform: 'denon_avr',
+        translation_key: 'subwoofer_switch',
+      },
+      'sensor.receiver_hdr_input': {
+        entity_id: 'sensor.receiver_hdr_input',
+        device_id: 'd1',
+        platform: 'denon_avr',
+        translation_key: 'hdr_input',
+      },
+      'sensor.elsewhere_hdr_input': {
+        entity_id: 'sensor.elsewhere_hdr_input',
+        device_id: 'speakers',
+        platform: 'denon_avr',
+        translation_key: 'hdr_input',
+      },
+    };
+    const devices = { speakers: { via_device_id: 'd1' } };
+    expect(audioSensors('media_player.receiver', registry, devices)).toEqual({
+      subOutput: 'switch.receiver_sub',
+      hdrIn: 'sensor.receiver_hdr_input',
+    });
+    expect(audioSensors('media_player.receiver', registry)).toEqual({ hdrIn: 'sensor.receiver_hdr_input' });
+  });
+
+  it('words the picture as people say it', () => {
+    expect(formatColorSpace('ycbcr_422')).toBe('YCbCr 4:2:2');
+    expect(formatColorSpace('ycbcr_422_bt2020')).toBe('YCbCr 4:2:2 · BT.2020');
+    expect(formatColorSpace('rgb')).toBe('RGB');
+    expect(formatColorSpace('no_or_unknown_signal')).toBeUndefined();
+    expect(formatPixelDepth('bit_12')).toBe('12 bit');
+    expect(formatPixelDepth('no_or_unknown_signal')).toBeUndefined();
+    expect(formatVideoSignal('4K:60Hz')).toBe('4K · 60 Hz');
+    expect(formatVideoSignal('1080p60')).toBe('1080p60');
+    expect(formatVideoSignal('---')).toBeUndefined();
+    expect(hdrKind('---')).toBeUndefined();
+    expect(hdrKind('SDR')).toBeUndefined();
+    expect(hdrKind('Dolby Vision')).toBe('dolby_vision');
+    expect(formatHdr('HDR10+')).toBe('HDR10+');
+    expect(formatHdr('HLG')).toBe('HLG');
+    expect(formatHdr('PQ')).toBe('PQ');
   });
 });
 

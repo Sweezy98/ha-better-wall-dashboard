@@ -80,6 +80,8 @@ export interface BarButton {
   entity?: EntityId;
   /** For an intercom: a ring opens its popup; missing from an older backend. */
   open_on_ring?: boolean;
+  /** For an intercom: what its details leave out ("f1", "call_guard", "wifi", "connection"); missing from an older backend. */
+  intercom_hide?: string[];
 }
 
 export type WifiSecurity = 'WPA' | 'WEP' | 'nopass';

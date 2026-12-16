@@ -213,8 +213,10 @@ export function presetCalls(preset: MediaPreset, player: PlayerLike | undefined)
 
 /**
  * The sensors Denon's HACS integration (`denon_avr`) adds to a receiver:
- * its volume in dB and what the input carries. Found on the receiver's
- * device by the key each is translated by, so nobody has to pick them.
+ * its volume in dB, what the input carries, the picture passed through and
+ * the speakers that play. Found on the receiver's device -- or on a device
+ * hung under it, as its "Speakers" device is -- by the key each is
+ * translated by, so nobody has to pick them.
  */
 export const DENON_SENSORS = {
   volume: 'volume',
@@ -224,6 +226,18 @@ export const DENON_SENSORS = {
   sampleRate: 'sample_rate',
   modeInfo: 'mode_info',
   soundMode: 'sound_mode',
+  /** The source's channels as a layout ("5.1"), its channels by name in `channels`. */
+  inputChannels: 'input_channels',
+  /** The speakers that play now, reported by the receiver: "7.1.4", by name in `channels`. */
+  activeSpeakers: 'active_speakers',
+  videoIn: 'video_input',
+  videoOut: 'video_output',
+  hdrIn: 'hdr_input',
+  hdrOut: 'hdr_output',
+  colorIn: 'color_space_input',
+  colorOut: 'color_space_output',
+  depthIn: 'pixel_depth_input',
+  depthOut: 'pixel_depth_output',
   /** A switch, not a sensor: the receiver's subwoofer output on or off. */
   subOutput: 'subwoofer_switch',
 } as const;
@@ -237,18 +251,78 @@ interface DisplayEntry {
   translation_key?: string;
 }
 
-export function audioSensors(entityId: string, registry: Record<string, DisplayEntry>): Partial<Record<AudioSensor, string>> {
+/**
+ * The receiver's own sensors, by role. `devices` is the device registry,
+ * where there is one: a device whose `via_device_id` is the receiver's is
+ * the receiver's too -- the integration hangs its speaker settings, and the
+ * subwoofer switch with them, on such a device.
+ */
+export function audioSensors(
+  entityId: string,
+  registry: Record<string, DisplayEntry>,
+  devices: Record<string, { via_device_id?: string | null } | undefined> = {}
+): Partial<Record<AudioSensor, string>> {
   const device = registry[entityId]?.device_id;
   if (!device) return {};
+  const own = (id: string | undefined) => Boolean(id) && (id === device || devices[id!]?.via_device_id === device);
   const found: Partial<Record<AudioSensor, string>> = {};
   for (const entry of Object.values(registry)) {
-    if (entry.device_id !== device || entry.platform !== 'denon_avr') continue;
+    if (!own(entry.device_id) || entry.platform !== 'denon_avr') continue;
     const role = (Object.keys(DENON_SENSORS) as AudioSensor[]).find(key => DENON_SENSORS[key] === entry.translation_key);
     // The sub's output is the one switch among them.
     if (role && !entry.entity_id.startsWith(role === 'subOutput' ? 'switch.' : 'sensor.')) continue;
-    if (role) found[role] = entry.entity_id;
+    // The receiver's own device wins over one hung under it.
+    if (role && (!found[role] || entry.device_id === device)) found[role] = entry.entity_id;
   }
   return found;
+}
+
+/** What a receiver says while it has nothing to say: "---", "no_or_unknown_signal" and the like. */
+export const noReading = (text: string | undefined): boolean =>
+  !text || /^[-–\s/.]*$/.test(text) || /^(no_or_unknown_signal|unknown|unavailable|none|non)$/i.test(text.trim());
+
+/** A colour format as people write it: "ycbcr_422" is "YCbCr 4:2:2", "ycbcr_422_bt2020" adds "BT.2020". */
+export function formatColorSpace(value: string | undefined): string | undefined {
+  if (noReading(value)) return undefined;
+  const match = /^ycbcr_(4)(\d)(\d)(_bt2020)?$/i.exec(value!.trim());
+  if (match) return `YCbCr ${match[1]}:${match[2]}:${match[3]}${match[4] ? ' · BT.2020' : ''}`;
+  return value!.trim().toLowerCase() === 'rgb' ? 'RGB' : value!.trim();
+}
+
+/** A pixel depth as people write it: "bit_10" is "10 bit". */
+export function formatPixelDepth(value: string | undefined): string | undefined {
+  if (noReading(value)) return undefined;
+  const match = /(\d+)/.exec(value!);
+  return match ? `${match[1]} bit` : value!.trim();
+}
+
+/** A video signal as the receiver words it -- "4K:60Hz", "1080p60" -- tidied: "4K · 60 Hz". */
+export function formatVideoSignal(value: string | undefined): string | undefined {
+  if (noReading(value)) return undefined;
+  const text = value!.trim();
+  const split = /^(.+?)[\s:]*(\d+(?:\.\d+)?)\s*hz$/i.exec(text);
+  return split ? `${split[1]} · ${split[2]} Hz` : text;
+}
+
+export type HdrKind = 'dolby_vision' | 'hdr10plus' | 'hdr10' | 'hlg' | 'hdr';
+
+/** Which HDR a receiver reports, for its badge; undefined for none ("---", "SDR"). */
+export function hdrKind(value: string | undefined): HdrKind | undefined {
+  if (noReading(value)) return undefined;
+  const text = value!.toLowerCase().replace(/[\s_-]/g, '');
+  if (/^(sdr|off|no|none)$/.test(text)) return undefined;
+  if (text.includes('dolbyvision') || text === 'dv' || text.includes('dovi')) return 'dolby_vision';
+  if (text.includes('hdr10+') || text.includes('hdr10plus')) return 'hdr10plus';
+  if (text.includes('hdr10')) return 'hdr10';
+  if (text.includes('hlg')) return 'hlg';
+  return 'hdr';
+}
+
+/** The words for an HDR kind: the receiver's own where it names none of these. */
+export function formatHdr(value: string | undefined): string | undefined {
+  const kind = hdrKind(value);
+  if (!kind) return undefined;
+  return { dolby_vision: 'Dolby Vision', hdr10plus: 'HDR10+', hdr10: 'HDR10', hlg: 'HLG', hdr: value!.trim() }[kind];
 }
 
 // --- a media tile's settings -------------------------------------------------

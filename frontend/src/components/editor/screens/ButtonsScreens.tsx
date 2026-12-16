@@ -5,6 +5,7 @@ import { move, newId, replaceAt } from '../../../lib/editing';
 import Icon from '../../base/icon/Icon';
 import HaButton from '../ha/HaButton';
 import TileListEditor from '../TileListEditor';
+import IntercomHideFields from '../IntercomOptions';
 import { CheckField, EntityField, IconField, ListControls, NumberField, SelectField, TextField } from '../fields';
 import { useOfferedTiles } from '../useOfferedTiles';
 import { FERMAX_BLUE } from '../../../lib/intercom';
@@ -108,6 +109,7 @@ export const ButtonScreen: React.FC<ScreenProps & { button: number }> = ({ draft
               value={button.open_on_ring !== false}
               onChange={open_on_ring => set({ open_on_ring })}
             />
+            <IntercomHideFields value={button.intercom_hide} onChange={intercom_hide => set({ intercom_hide })} />
           </>
         ) : (
           <NumberField

@@ -85,11 +85,34 @@ Picked from a library in the editor; each offers only the entities it can work w
 - **Intercom** — where [Fermax Blue] is installed, given the intercom's camera: the last visitor's
   picture behind it, or the camera live while it wakes and streams (or neither, per tile), when it
   last rang, and a button per door — opened on a second tap, so a brush against the tablet lets
-  nobody in. A ring opens the details by itself (unless switched off per tile); so does a tap: the
-  camera, live while the intercom streams, the doors, a press to wake the camera, the next camera while it is live, F1 and the concierge
-  (a second tap again), the last ring and opening, Wi-Fi and connection, and its switches — do not
-  disturb, notifications, visitor photos, picture on a ring. Talking back is not in it: that needs a
-  microphone over HTTPS; the Fermax Blue README shows how with the WebRTC card.
+  nobody in. A ring opens the details by itself (unless switched off per tile); so does a tap. The
+  details wake the camera as they open and show it as large as they go, with the next camera in its
+  corner while it streams — and, once the intercom has let it sleep again, the button to wake it in
+  that corner instead. The doors sit under the picture; under them *do not disturb*, F1 and the
+  concierge (a second tap again), and Wi-Fi and connection — F1, the concierge, Wi-Fi and connection
+  each left out per tile or bar button if you like. When it last rang and was last opened are in the
+  header, once. Talking back is not in it: that needs a microphone over HTTPS; the Fermax Blue README
+  shows how with the WebRTC card.
+- **Dishwasher**, **washing machine** and **dryer** — where Home Connect's local integration
+  ([Home Connect Local]) is installed, given the appliance's operation state: the appliance drawn as
+  itself — a built-in dishwasher with its display and status light (and the spot it shines on the
+  floor while it runs), a front loader whose drum turns in water or warmth — the time left on its
+  display, how far through the run it is, the door drawn open when it is, and a badge when salt,
+  rinse aid or i-DOS run low or it warns of anything. Its name and state under it (*1:15 left*,
+  *Starts at 03:00*, *Done*) in a 1×1 tile; bigger, the program and its phase, when it is done and
+  a progress bar beside it. A tap opens the details: the run, power, the program to choose, start,
+  pause, resume and stop (on a second tap), the options for the next run (half load, prewash…),
+  its supplies, temperature, spin and drying target, the energy and water it expects, and its
+  warnings by name.
+- **Music Assistant** — where [Music Assistant] is installed, given a player to start with: what
+  plays, as the media tile has it — the art behind, the player it plays on and its volume, the
+  track and its controls. A tap opens the details: what plays with its controls and volume, the
+  **player to play on** — any of Music Assistant's, remembered by the tablet, with a button to move
+  what plays there — and the **library**: playlists, albums, artists, tracks and radio as covers
+  to play with a tap or add to the queue, and a search through the library and its providers.
+  **Party mode** switches Music Assistant's Party plugin's guest access on and off; while it is on,
+  its **join code** is on the tile for guests to scan, shown large on a tap, and sent to a
+  Chromecast in one more — drawn as a card the TV shows.
 - **Media player** — see [below](#the-media-player-tile).
 
 A device that cannot be reached says so — *unavailable* or *unknown* — rather than passing for off.
@@ -113,14 +136,19 @@ A **double tap** opens the whole system on one screen, with its own power button
   the brand's own logo where [custom-brand-icons] or [Simple Icons] is installed),
   an app or input of an LG TV (it lists its installed ones itself), or a script or scene.
 - **Audio**: the sound mode — where the receiver gives only the source's channels (*3/4/.1*), the
-  speakers they land on in your room (*7.4*) — the source's channels (*7.1*), decoder, input signal and sample rate
-  where the receiver reports them (hidden while it is off); the **volume** with quieter, mute and
+  speakers they land on in your room (*7.4*) — the source's channels (*7.1*), the speakers playing
+  (*7.1.4*), decoder, input signal and sample rate where the receiver reports them (hidden while it
+  is off); the **volume** with quieter, mute and
   louder; **night mode**; and a **remote** for what is being watched — the streaming box, or the
   TV on one of its own apps (Android TV Remote, LG webOS) — found by itself, gone while all is off.
+- **Video**, where the receiver reports it: the signal in and out (*4K · 60 Hz*), HDR (*Dolby
+  Vision*, *HDR10*, *HLG*), colour format (*YCbCr 4:2:2*) and colour depth (*12 bit*) — each once
+  where in and out agree, *in → out* where the receiver changes it. The tile wears the HDR as a badge.
 - **The room in 3D**: your speakers — any layout from 2.0 to 9.4.6, with front wides on stands
   for nine at ear height — where they stand, each aimed at the seat, lit while the receiver plays
-  through it: Atmos, DTS:X and the upmixers fill them all, stereo the front pair, a plain decoder
-  the source's own channels. The height speakers hang high on the wall or sit round in the
+  through it — the very speakers the receiver says play, where it says so (the [Denon AVR (HACS)]
+  integration does); otherwise read from what it plays: Atmos, DTS:X and the upmixers fill them
+  all, stereo the front pair, a plain decoder the source's own channels. The height speakers hang high on the wall or sit round in the
   ceiling, facing down — front and rear chosen on their own. A subwoofer whose outlet, or the
   receiver's own subwoofer output, is switched off is drawn switched off; with the receiver off,
   every speaker is. Optionally with an L-shaped or straight sofa, a listener on it — lying down
@@ -141,7 +169,7 @@ A **double tap** opens the whole system on one screen, with its own power button
 
 - **The button bar** along the bottom: up to five buttons, each opening a popup of tiles — or,
   where Fermax Blue is installed, an intercom's own details straight away, opened by a ring too
-  unless switched off.
+  unless switched off, leaving out what you choose as the tile does.
 - **The background** is a picture — the built-in one, your own, or one from the media library —
   or a plain colour, darkened and blurred as you like.
 - **It looks after itself on the wall.** While Home Assistant restarts it says so and reconnects
@@ -237,7 +265,19 @@ TV, all on HDMI-CEC.
 For a Denon or Marantz receiver, Home Assistant's own [Denon AVR] integration gives the volume in
 dB and the sound mode, which is enough for Atmos, DTS:X, the upmixers and stereo. Which speakers a
 plain Dolby Digital or DTS source plays on needs its channels, which the [Denon AVR (HACS)]
-integration adds as sensors — the tile finds them on the receiver by itself.
+integration adds as sensors — the tile finds them on the receiver by itself, on its *Speakers*
+device too. With that integration the receiver also says which speakers play, which the room then
+shows as it is, and what it passes through for the picture: the video signal, HDR, colour format
+and depth.
+
+### Music Assistant's party mode
+
+Party mode is Music Assistant's **Party** plugin: add it under Music Assistant's *Settings →
+Providers → Plugins*. The dashboard switches its guest access and reads the join link from Music
+Assistant through Home Assistant's own Music Assistant integration — nothing to enter. Anyone at a
+tablet can switch it, as anyone there can start the music. To show the code on a TV, a Google Cast
+device must be in Home Assistant (the [Google Cast] integration); the picture is served by Home
+Assistant behind its login, on a link signed for that cast.
 
 ### Privacy
 
@@ -314,3 +354,6 @@ MIT
 [custom-brand-icons]: https://github.com/elax46/custom-brand-icons
 [Denon AVR]: https://www.home-assistant.io/integrations/denonavr/
 [Denon AVR (HACS)]: https://github.com/LaserGuruGuy/denon_avr
+[Home Connect Local]: https://github.com/chris-mc1/homeconnect_local_hass
+[Music Assistant]: https://www.home-assistant.io/integrations/music_assistant/
+[Google Cast]: https://www.home-assistant.io/integrations/cast/

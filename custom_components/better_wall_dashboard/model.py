@@ -47,6 +47,8 @@ MAX_RULES: Final = 6
 MAX_BUTTONS: Final = 5
 # What a bottom-bar button opens: its own popup of tiles, or an intercom's.
 BUTTON_OPENS: Final = ("tiles", "intercom")
+# What an intercom's details can leave out.
+INTERCOM_HIDE: Final = ("f1", "call_guard", "wifi", "connection")
 MAX_SECTION_STATUS: Final = 2
 MAX_SYSTEM_STATS: Final = 8
 MAX_SYSTEM_BUTTONS: Final = 12
@@ -119,6 +121,13 @@ def _entities(value: Any, limit: int = MAX_LIST) -> list[str]:
 
 def _choice(value: Any, choices: Iterable[str], default: str) -> str:
     return value if isinstance(value, str) and value in choices else default
+
+
+def _choices(value: Any, choices: Iterable[str]) -> list[str]:
+    """The items of a list that are among `choices`, each once, in their order."""
+    if not isinstance(value, list):
+        return []
+    return [choice for choice in choices if choice in value]
 
 
 def _hex_color(value: Any, default: str) -> str:
@@ -365,6 +374,8 @@ def _button(raw: Any, assign: Callable[[Any], str]) -> dict:
         "opens": _choice(raw.get("opens"), BUTTON_OPENS, "tiles"),
         "entity": _entity(raw.get("entity")),
         "open_on_ring": _bool(raw.get("open_on_ring"), True),
+        # Added later: what the intercom's details leave out. Empty, all of it shows.
+        "intercom_hide": _choices(raw.get("intercom_hide"), INTERCOM_HIDE),
     }
 
 

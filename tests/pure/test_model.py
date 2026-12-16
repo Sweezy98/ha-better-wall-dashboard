@@ -149,6 +149,23 @@ def test_a_button_opens_its_tiles_unless_it_names_an_intercom() -> None:
     assert (bad["opens"], bad["entity"]) == ("tiles", "")
 
 
+def test_an_intercom_button_keeps_only_what_can_be_hidden() -> None:
+    """Unknown items go, known ones keep their own order, and none is twice."""
+    old, button = model.normalize_dashboard(
+        {
+            "buttons": [
+                {"opens": "intercom"},
+                {
+                    "opens": "intercom",
+                    "intercom_hide": ["wifi", "f1", "camera", "wifi", 3],
+                },
+            ]
+        }
+    )["buttons"]
+    assert old["intercom_hide"] == []
+    assert button["intercom_hide"] == ["f1", "wifi"]
+
+
 def test_a_bool_is_not_a_number() -> None:
     dashboard = model.normalize_dashboard({"sidebar": {"calendar": {"days": True}}})
     assert dashboard["sidebar"]["calendar"]["days"] == 3

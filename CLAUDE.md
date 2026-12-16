@@ -501,9 +501,31 @@ says so on purpose.
   receiver's device -- volume in dB, `audio_format` ("3/2/.1"), `decoder`,
   `input_signal`, `mode_info` -- found by `translation_key`, which the kit's
   display registry does carry (`tk`), with `device_id` and `platform`.
-- Which speakers play is derived, not reported: upmixers and object formats
-  fill all, stereo the front pair (subwoofers silent), a plain decoder the
-  source's own channels. A mode that says neither is `unknown`, never a guess.
+- Which speakers play is derived where it is not reported: upmixers and object
+  formats fill all, stereo the front pair (subwoofers silent), a plain decoder
+  the source's own channels. A mode that says neither is `unknown`, never a guess.
+  Since `denon_avr` 1.3 the receiver reports it: `active_speakers` ("7.1.4", the
+  names in its `channels` attribute -- "SW" for every sub, "SB" for the back
+  pair, unmapped positions as "chN"), taken at its word. It also reports
+  `input_channels`, `video_input`/`video_output` ("4K:60Hz"), `hdr_input`/
+  `hdr_output` ("---" for none), `color_space_*` ("ycbcr_422") and
+  `pixel_depth_*` ("bit_12").
+- **Some of a receiver's entities sit on a child device** (`denon_avr` hangs its
+  speaker settings, the subwoofer switch among them, on "<receiver> Speakers",
+  `via_device_id` the receiver). Look on the device and its children: the kit's
+  store has the device registry as `devices`.
+- **Home Connect (local, `homeconnect_ws`)**: one device per appliance, roles by
+  translation key (`sensor_operation_state`, `sensor_remaining_program_time` in
+  hours, `select_program`, `binary_sensor_door_state`...). Options are switches
+  with no entity category; warnings are diagnostic binary sensors. Many entities
+  are `unavailable` until the appliance offers them: hide those, do not grey them.
+- **Music Assistant's Party plugin** answers its join link only through Music
+  Assistant's own API (`party/url`), which the browser cannot reach with Home
+  Assistant's login. Home Assistant's integration keeps a connected client as
+  `entry.runtime_data.mass`: the backend asks through it (`send_command`), and
+  switches guest access with `config/providers/save` (values are merged).
+- To cast a picture, serve it from an authenticated `HomeAssistantView` and play
+  it by its relative path: the cast integration signs the path itself.
 - **Moon** integration: `sensor.moon_phase`, eight named states; compute the shape
   yourself from the moon's age if you want to draw it.
 
@@ -549,6 +571,9 @@ says so on purpose.
 - A mouse drag must end on a `pointermove` with `buttons === 0`: released outside
   the element, `pointerup` never arrives, and the next plain move became a drag
   that swallowed the following click — "stuck" tiles.
+- **A tile's class rules reach into an inline SVG too.** `.body { height: 100% }`
+  on a tile restyled an SVG `<rect class="body">`, whose CSS height beat its
+  attribute: the drawing ran out of the tile. Prefix an SVG's classes (`aa-body`).
 - Don't call `Date.now()` in render, or `setState` synchronously in an effect: the
   React hooks lint rejects both. Tick with a timer hook; derive state instead.
 

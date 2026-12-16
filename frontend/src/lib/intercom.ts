@@ -87,8 +87,21 @@ export function isRinging(doorbellState: string | undefined, now: number): boole
  * MJPEG shows a progress bar meanwhile. The button's state is when it was
  * last pressed.
  */
-export function isWaking(previewState: string | undefined, now: number): boolean {
-  return within(previewState, now, WAKE_MS);
+export function isWaking(previewState: string | undefined, now: number, cameraChanged?: string): boolean {
+  if (!within(previewState, now, WAKE_MS)) return false;
+  // The camera came and went since: it is not waking, it has gone back to sleep.
+  const pressed = stateTime(previewState)!.getTime();
+  const changed = cameraChanged ? Date.parse(cameraChanged) : NaN;
+  return !(Number.isFinite(changed) && changed > pressed + 1000);
+}
+
+/** What an intercom's details can leave out. */
+export const INTERCOM_HIDE = ['f1', 'call_guard', 'wifi', 'connection'] as const;
+export type IntercomHidden = (typeof INTERCOM_HIDE)[number];
+
+/** The list of what to leave out, from a stored option: only what can be. */
+export function intercomHidden(raw: unknown): IntercomHidden[] {
+  return Array.isArray(raw) ? INTERCOM_HIDE.filter(item => raw.includes(item)) : [];
 }
 
 /** The live picture's address: Home Assistant's MJPEG proxy, with the token of the still it already has. */

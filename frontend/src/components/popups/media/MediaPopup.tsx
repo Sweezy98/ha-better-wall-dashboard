@@ -15,7 +15,7 @@ import SpeakerRoom from './SpeakerRoom';
 import RemotePad from './RemotePad';
 import ChoicePopup from './ChoicePopup';
 import { domainIcon, toggleService, useCallService, useEntity, useLanguage, useT } from '../../../hooks/useHa';
-import { useAudio, usePlayerArt, type Audio } from '../../../hooks/useMedia';
+import { useAudio, usePlayerArt, useVideo, type Audio, type Video } from '../../../hooks/useMedia';
 import { useImageUrl } from '../../../hooks/useBackgroundImage';
 import { missingState } from '../../../lib/format';
 import {
@@ -395,7 +395,9 @@ const SoundFacts: React.FC<{ audio: Audio; states: Record<string, SpeakerState> 
   const language = useLanguage();
   const facts: { icon: string; label: string; value: string | undefined }[] = [
     { icon: soundIcon(audio.mode), label: t('media_sound_mode'), value: soundMode(audio.mode, states) },
-    { icon: 'mdi:speaker-multiple', label: t('media_source_channels'), value: formatLayout(audio.format) },
+    { icon: 'mdi:speaker-multiple', label: t('media_source_channels'), value: audio.inputLayout ?? formatLayout(audio.format) },
+    // What the receiver itself says plays, where it says: no derivation needed.
+    { icon: 'mdi:speaker-wireless', label: t('media_active_speakers'), value: audio.playingLayout },
     { icon: 'mdi:chip', label: t('media_decoder'), value: audio.decoder },
     { icon: 'mdi:video-input-hdmi', label: t('media_input_signal'), value: audio.signal },
     { icon: 'mdi:waveform', label: t('media_sample_rate'), value: formatSampleRate(audio.sampleRate, language) },
@@ -413,6 +415,46 @@ const SoundFacts: React.FC<{ audio: Audio; states: Record<string, SpeakerState> 
           </div>
         ))}
     </StyledFacts>
+  );
+};
+
+/** One property coming in and going out: the one value where they agree, "in → out" where the receiver changes it. */
+const inOut = (input: string | undefined, output: string | undefined) =>
+  input && output && input !== output ? `${input} → ${output}` : (input ?? output);
+
+/** Dolby's own mark for Dolby Vision, an HDR sign for the rest. */
+const hdrIcon = (video: Video) =>
+  video.input.hdrKind === 'dolby_vision' || video.output.hdrKind === 'dolby_vision' ? 'mdi:dolby' : 'mdi:hdr';
+
+/**
+ * The picture the receiver passes through, where it reports it: the signal
+ * in and out, its HDR, colour format and depth -- each once where in and
+ * out agree.
+ */
+const VideoFacts: React.FC<{ video: Video }> = ({ video }) => {
+  const t = useT();
+  const facts: { icon: string; label: string; value: string | undefined }[] = [
+    { icon: 'mdi:video-input-hdmi', label: t('media_video_input'), value: video.input.signal },
+    { icon: 'mdi:television', label: t('media_video_output'), value: video.output.signal },
+    { icon: hdrIcon(video), label: t('media_hdr'), value: inOut(video.input.hdr, video.output.hdr) },
+    { icon: 'mdi:palette', label: t('media_color_format'), value: inOut(video.input.color, video.output.color) },
+    { icon: 'mdi:gradient-horizontal', label: t('media_bit_depth'), value: inOut(video.input.depth, video.output.depth) },
+  ];
+  const shown = facts.filter(fact => fact.value);
+  if (shown.length === 0) return null;
+  return (
+    <section>
+      <h3>{t('media_video_info')}</h3>
+      <StyledFacts>
+        {shown.map(fact => (
+          <div key={fact.label} style={{ gridColumn: '1 / -1' }}>
+            <Icon className='icon' icon={fact.icon} />
+            <span className='label'>{fact.label}</span>
+            <span className='value'>{fact.value}</span>
+          </div>
+        ))}
+      </StyledFacts>
+    </section>
   );
 };
 
@@ -460,6 +502,7 @@ const NowPlaying: React.FC<{ activeId: string | undefined; noArt: string[] }> = 
 const Body: React.FC<{ config: MediaConfig; activeId: string | undefined }> = ({ config, activeId }) => {
   const t = useT();
   const audio = useAudio(config.volume, config.volumeUnit, config.modeEntity, config.formatEntity, config.subOutput);
+  const video = useVideo(config.volume);
   // The subwoofers whose outlets are off, as one text so the popup re-renders when that changes.
   const unpowered = useHass(state =>
     config.switches
@@ -519,6 +562,8 @@ const Body: React.FC<{ config: MediaConfig; activeId: string | undefined }> = ({
           </div>
         )}
         <div className='column'>
+          {/* Off, the last picture's format is no news either. */}
+          {audio.on && <VideoFacts video={video} />}
           {config.devices.length > 0 && (
             <section>
               <h3>{t('media_devices')}</h3>

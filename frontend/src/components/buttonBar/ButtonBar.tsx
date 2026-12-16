@@ -9,6 +9,7 @@ import TileGrid from '../library/TileGrid';
 import IntercomPopup from '../popups/intercom/IntercomPopup';
 import { useT } from '../../hooks/useHa';
 import { useIntercomStatus, useRingPopup } from '../../hooks/useIntercom';
+import { intercomHidden } from '../../lib/intercom';
 
 const StyledButtonBarContainer = styled.nav<{ $count: number }>`
   display: grid;
@@ -107,6 +108,7 @@ const IntercomButtonPopup: React.FC<ButtonPopupProps> = ({ button, open, onClose
       name={button.name || status.name || status.entities.camera}
       subtitle={status.state}
       ringing={status.ringing}
+      hide={intercomHidden(button.intercom_hide)}
     />
   );
 };

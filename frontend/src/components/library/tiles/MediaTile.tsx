@@ -9,7 +9,7 @@ import MediaControls from '../../popups/media/MediaControls';
 import MediaTimeline from '../../popups/media/MediaTimeline';
 import MediaPopup from '../../popups/media/MediaPopup';
 import { domainIcon, toggleService, useCallService, useEntity, useT } from '../../../hooks/useHa';
-import { useActivePlayer, useAudio, usePlayerArt } from '../../../hooks/useMedia';
+import { useActivePlayer, useAudio, usePlayerArt, useVideo } from '../../../hooks/useMedia';
 import { useTaps } from '../../../hooks/useTaps';
 import { missingState } from '../../../lib/format';
 import { pressedInside } from '../../../lib/dom';
@@ -105,6 +105,21 @@ const StyledMedia = styled(StyledTile)`
     box-shadow: inset 0 0 0 1px ${({ theme }) => theme.bubble.header};
   }
 
+  /* What the picture is, while it is more than plain: "Dolby Vision", "HDR10". */
+  .hdr {
+    display: flex;
+    align-items: center;
+    height: ${u(2.8)};
+    padding: 0 ${u(0.8)};
+    border-radius: ${u(1.4)};
+    font-size: ${u(0.85)};
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    background-color: rgba(0, 0, 0, 0.3);
+    box-shadow: inset 0 0 0 1px ${({ theme }) => theme.bubble.header};
+  }
+
   .volume .speaker {
     font-size: ${u(1.2)};
     color: ${({ theme }) => theme.text.secondary};
@@ -178,7 +193,8 @@ const StyledMedia = styled(StyledTile)`
     }
 
     .power,
-    .volume {
+    .volume,
+    .hdr {
       height: ${u(2.2)};
     }
 
@@ -205,9 +221,31 @@ const StyledMedia = styled(StyledTile)`
     }
   }
 
+  /* The picture's badge only where it fits beside the volume. */
+  @container (width < 17em) {
+    .hdr {
+      display: none;
+    }
+  }
+
   @container (width < 15em) {
     .volume {
       padding: 0 ${u(0.7)};
+    }
+
+    /* What the picture is, while it is more than plain: "Dolby Vision", "HDR10". */
+    .hdr {
+      display: flex;
+      align-items: center;
+      height: ${u(2.8)};
+      padding: 0 ${u(0.8)};
+      border-radius: ${u(1.4)};
+      font-size: ${u(0.85)};
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      background-color: rgba(0, 0, 0, 0.3);
+      box-shadow: inset 0 0 0 1px ${({ theme }) => theme.bubble.header};
     }
 
     .volume .speaker {
@@ -256,6 +294,9 @@ const MediaTile: React.FC<TileProps> = ({ tile }) => {
   const power = useEntity(config.power || undefined);
   const art = usePlayerArt(playerOn(player) ? activeId : undefined, config.noArt);
   const audio = useAudio(config.volume, config.volumeUnit, config.modeEntity, config.formatEntity);
+  const video = useVideo(config.volume);
+  // What reaches the screen, else what comes in.
+  const hdr = audio.on ? (video.output.hdr ?? video.input.hdr) : undefined;
   const [open, setOpen] = useState(false);
   // A picture that does not load is left out, not drawn broken.
   const [failed, setFailed] = useState<string | null>(null);
@@ -323,6 +364,11 @@ const MediaTile: React.FC<TileProps> = ({ tile }) => {
             </button>
             <span className='right'>
               {config.extra.entity && <ExtraButton extra={config.extra} />}
+              {hdr && (
+                <span className='hdr' data-tip={t('media_hdr')}>
+                  {hdr}
+                </span>
+              )}
               {audio.volume.level !== null && (
                 <span className='volume' data-tip={t('media_volume')}>
                   <Icon className='speaker' icon={volumeIcon(audio.volume.level, audio.volume.muted)} />
