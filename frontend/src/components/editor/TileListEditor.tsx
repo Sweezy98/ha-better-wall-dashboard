@@ -205,6 +205,14 @@ const TileListEditor: React.FC<TileListEditorProps> = ({ tiles, columns, rows, o
               )}
               {tile.type === 'better_lighting' && <BetterLightingOptions tile={tile} onChange={options => set(index, { options })} />}
               {tile.type === 'media' && <MediaOptions tile={tile} onChange={options => set(index, { options })} />}
+              {tile.type === 'music_party' && (
+                <CheckField
+                  label={t('music_party_hide_when_idle')}
+                  hint={t('music_party_hide_when_idle_hint')}
+                  value={tile.options.hide_when_idle === true}
+                  onChange={hide_when_idle => set(index, { options: { ...tile.options, hide_when_idle } })}
+                />
+              )}
               {tile.type === 'intercom' && (
                 <>
                   <CheckField

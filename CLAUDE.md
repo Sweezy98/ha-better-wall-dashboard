@@ -531,8 +531,15 @@ says so on purpose.
   Cloudflare). Prefer `entity_picture_local`, as Home Assistant's frontend does;
   library covers go through a proxy view by links signed per user
   (`async_sign_path` signs the query too).
-- To cast a picture, serve it from an authenticated `HomeAssistantView` and play
-  it by its relative path: the cast integration signs the path itself.
+- **Do not cast a picture to a TV that Music Assistant plays on**: launching
+  another cast app replaces the receiver, and the music stops. Music Assistant
+  (2.10+) has "Dashboard displays" -- `media_player` entities of class `tv` --
+  shown with `play_media` (`media_content_type: dashboard`, id `party`,
+  `music_quiz`, `now_playing/<player id>`) and hidden with `turn_off`.
+- Music Assistant's players are not all Home Assistant's: one may be kept from
+  it (`expose_to_ha`). List them with `players/all` and play through
+  `player_queues/play_media` (`queue_id` = player id); the HA entity, where
+  there is one, is found by unique id = player id.
 - **Moon** integration: `sensor.moon_phase`, eight named states; compute the shape
   yourself from the moon's age if you want to draw it.
 

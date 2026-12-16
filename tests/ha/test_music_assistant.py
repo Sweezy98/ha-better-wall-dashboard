@@ -1,8 +1,7 @@
-"""Music Assistant's party mode, and pictures kept for a TV."""
+"""Music Assistant's party mode, and its pictures through the proxy."""
 
 from __future__ import annotations
 
-import base64
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -12,8 +11,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.better_wall_dashboard import music_assistant
 from custom_components.better_wall_dashboard.const import CONF_MA_TOKEN, DOMAIN
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
-
 
 class FakeMass:
     """Music Assistant as its client answers: a Party plugin, guest access off."""
@@ -21,6 +18,7 @@ class FakeMass:
     def __init__(self, party: bool = True) -> None:
         self.party = party
         self.guests = False
+        self.karaoke = False
         self.saved: list[dict[str, Any]] = []
 
     async def send_command(self, command: str, **kwargs: Any) -> Any:
@@ -31,9 +29,28 @@ class FakeMass:
             if not self.party:
                 raise RuntimeError("Invalid command")
             return "http://ma:8095/?join=CODE" if self.guests else None
+        if command == "players/all":
+            return [
+                {
+                    "player_id": "kitchen",
+                    "name": "Kitchen",
+                    "available": True,
+                    "playback_state": "playing",
+                    "volume_level": 40,
+                    "current_media": {"title": "Song", "image_url": "http://ma/x"},
+                },
+                {"player_id": "hidden", "name": "Hidden", "hide_in_ui": True},
+                {"player_id": "attic", "name": "attic room", "enabled": True},
+            ]
+        if command.startswith(("players/cmd/", "player_queues/")):
+            self.saved.append({"command": command, **kwargs})
+            return None
+        if command == "party/config":
+            return {"karaoke_mode": self.karaoke}
         if command == "config/providers/save":
             self.saved.append(kwargs)
-            self.guests = kwargs["values"]["enable_guest_access"]
+            self.guests = kwargs["values"].get("enable_guest_access", self.guests)
+            self.karaoke = kwargs["values"].get("karaoke_mode", self.karaoke)
             return {}
         raise AssertionError(command)
 
@@ -65,12 +82,12 @@ async def _setup(
     )
 
     # The administrator's own connection: the same server, as the fake has it.
-    async def save_as_admin(_hass, url, admin, instance, enabled) -> None:
+    async def save_as_admin(_hass, url, admin, instance, values) -> None:
         assert (url, admin) == ("http://mass:8095", token)
         await mass.send_command(
             "config/providers/save",
             provider_domain="party",
-            values={"enable_guest_access": enabled},
+            values=values,
             instance_id=instance,
         )
 
@@ -94,6 +111,7 @@ async def test_party_mode_is_read_and_switched(
         "available": True,
         "enabled": False,
         "url": None,
+        "karaoke": False,
         "entry_id": "mass",
     }
 
@@ -116,6 +134,19 @@ async def test_party_mode_is_read_and_switched(
             "instance_id": "party--1",
         }
     ]
+
+    # Karaoke on its own, guest access left as it is.
+    await client.send_json_auto_id(
+        {
+            "type": f"{DOMAIN}/music_assistant/set_party",
+            "entity_id": "media_player.x",
+            "karaoke": True,
+        }
+    )
+    result = await client.receive_json()
+    assert result["success"], result
+    assert (result["result"]["enabled"], result["result"]["karaoke"]) == (True, True)
+    assert mass.saved[-1]["values"] == {"karaoke_mode": True}
 
 
 async def test_switching_needs_an_administrator_token(
@@ -208,46 +239,54 @@ async def test_no_party_without_music_assistant(
     assert result["result"]["available"] is False
 
 
-async def test_a_picture_for_the_tv_is_kept_behind_the_login(
-    hass, hass_ws_client, hass_client, hass_client_no_auth, monkeypatch
+async def test_every_player_of_music_assistant_is_listed(
+    hass, hass_ws_client, monkeypatch
 ) -> None:
-    await _setup(hass, monkeypatch, None)
+    """Also those Music Assistant keeps from Home Assistant; none it hides."""
+    await _setup(hass, monkeypatch, FakeMass())
     client = await hass_ws_client(hass)
     await client.send_json_auto_id(
-        {"type": f"{DOMAIN}/cast_image", "image": base64.b64encode(PNG).decode()}
+        {"type": f"{DOMAIN}/music_assistant/players", "entity_id": "media_player.x"}
     )
     result = await client.receive_json()
     assert result["success"], result
-    path = result["result"]["path"]
-    assert path.startswith(f"/api/{DOMAIN}/cast/") and path.endswith(".png")
-
-    response = await (await hass_client()).get(path)
-    assert response.status == 200
-    assert await response.read() == PNG
-    assert response.headers["Content-Type"] == "image/png"
-
-    # Without a login, or a signed link, nothing.
-    response = await (await hass_client_no_auth()).get(path)
-    assert response.status == 401
+    players = result["result"]
+    assert [player["player_id"] for player in players] == ["attic", "kitchen"]
+    kitchen = players[1]
+    assert (kitchen["state"], kitchen["volume"], kitchen["title"]) == (
+        "playing",
+        0.4,
+        "Song",
+    )
+    assert kitchen["entity_id"] is None
 
 
-async def test_only_a_png_is_kept(hass, hass_ws_client, monkeypatch) -> None:
-    await _setup(hass, monkeypatch, None)
-    client = await hass_ws_client(hass)
-    for image in ("not base64!", base64.b64encode(b"GIF89a").decode()):
-        await client.send_json_auto_id({"type": f"{DOMAIN}/cast_image", "image": image})
-        result = await client.receive_json()
-        assert not result["success"]
-
-
-async def test_only_the_newest_pictures_are_kept(
+async def test_only_player_commands_are_passed_on(
     hass, hass_ws_client, monkeypatch
 ) -> None:
-    await _setup(hass, monkeypatch, None)
+    mass = FakeMass()
+    await _setup(hass, monkeypatch, mass)
     client = await hass_ws_client(hass)
-    for _ in range(music_assistant.MAX_CAST_IMAGES + 3):
-        await client.send_json_auto_id(
-            {"type": f"{DOMAIN}/cast_image", "image": base64.b64encode(PNG).decode()}
-        )
-        assert (await client.receive_json())["success"]
-    assert len(hass.data[music_assistant.CAST_KEY]) == music_assistant.MAX_CAST_IMAGES
+    await client.send_json_auto_id(
+        {
+            "type": f"{DOMAIN}/music_assistant/command",
+            "entity_id": "media_player.x",
+            "command": "player_queues/play_media",
+            "args": {"queue_id": "kitchen", "media": ["library://playlist/1"]},
+        }
+    )
+    assert (await client.receive_json())["success"]
+    assert mass.saved[-1] == {
+        "command": "player_queues/play_media",
+        "queue_id": "kitchen",
+        "media": ["library://playlist/1"],
+    }
+    await client.send_json_auto_id(
+        {
+            "type": f"{DOMAIN}/music_assistant/command",
+            "entity_id": "media_player.x",
+            "command": "config/providers/save",
+        }
+    )
+    result = await client.receive_json()
+    assert not result["success"]

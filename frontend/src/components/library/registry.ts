@@ -11,6 +11,7 @@ import MediaTile from './tiles/MediaTile';
 import IntercomTile from './tiles/IntercomTile';
 import { DishwasherTile, DryerTile, WasherTile } from './tiles/ApplianceTile';
 import MusicAssistantTile from './tiles/MusicAssistantTile';
+import PartyTile from './tiles/PartyTile';
 import { HOMECONNECT_WS } from '../../lib/appliance';
 import { MUSIC_ASSISTANT } from '../../lib/musicAssistant';
 
@@ -186,6 +187,19 @@ LIBRARY.push(
     needsEntity: true,
     domains: ['media_player'],
     size: [2, 2],
+    integration: MUSIC_ASSISTANT,
+    pickerIntegration: MUSIC_ASSISTANT,
+  },
+  {
+    // Given any of Music Assistant's players: it says which Music Assistant.
+    type: 'music_party',
+    label: 'tile_music_party',
+    description: 'tile_music_party_hint',
+    icon: 'mdi:party-popper',
+    component: PartyTile,
+    needsEntity: true,
+    domains: ['media_player'],
+    size: [1, 1],
     integration: MUSIC_ASSISTANT,
     pickerIntegration: MUSIC_ASSISTANT,
   }

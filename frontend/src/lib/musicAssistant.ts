@@ -87,16 +87,72 @@ export interface PartyState {
   enabled: boolean;
   /** The link guests join by, while they can. */
   url: string | null;
+  /** Lyrics to sing along to on the Party dashboard; null where Music Assistant does not say. */
+  karaoke: boolean | null;
 }
 
-export const NO_PARTY: PartyState = { available: false, enabled: false, url: null };
+export const NO_PARTY: PartyState = { available: false, enabled: false, url: null, karaoke: null };
 
-/** A player's Music Assistant players, of those in a list: its own platform, not gone. */
-export function musicPlayers(
-  entities: Record<string, { state: string; attributes: Record<string, unknown> } | undefined>,
-  platformOf: (entityId: string) => string | undefined
-): string[] {
+type Entities = Record<string, { state: string; attributes: Record<string, unknown> } | undefined>;
+
+/**
+ * A Music Assistant "Dashboard display": a screen -- a Chromecast running its
+ * receiver, say -- that shows one of its dashboards, the Party one among them.
+ * A media player of the `tv` class; its speakers are `speaker`s.
+ */
+const isDisplay = (entities: Entities, id: string) => entities[id]?.attributes.device_class === 'tv';
+
+/** Music Assistant's players, by name: its own platform, not gone, and no display. */
+export function musicPlayers(entities: Entities, platformOf: (entityId: string) => string | undefined): string[] {
+  return musicEntities(entities, platformOf).filter(id => !isDisplay(entities, id));
+}
+
+/** Music Assistant's dashboard displays, by name. */
+export function musicDisplays(entities: Entities, platformOf: (entityId: string) => string | undefined): string[] {
+  return musicEntities(entities, platformOf).filter(id => isDisplay(entities, id));
+}
+
+/** Whether a display shows the Party dashboard now. */
+export function showsParty(display: { state: string; attributes: Record<string, unknown> } | undefined): boolean {
+  if (display?.state !== 'playing') return false;
+  return display.attributes.media_content_id === 'party' || /party/i.test(String(display.attributes.media_title ?? ''));
+}
+
+function musicEntities(entities: Entities, platformOf: (entityId: string) => string | undefined): string[] {
   return Object.keys(entities)
     .filter(id => id.startsWith('media_player.') && platformOf(id) === MUSIC_ASSISTANT && entities[id]?.state !== 'unavailable')
     .sort((a, b) => String(entities[a]?.attributes.friendly_name ?? a).localeCompare(String(entities[b]?.attributes.friendly_name ?? b)));
+}
+
+/** A player as Music Assistant has it, whether or not Home Assistant shows it (see the integration's `music_assistant/players`). */
+export interface MaPlayer {
+  player_id: string;
+  name: string;
+  type?: string | null;
+  available: boolean;
+  /** "playing", "paused" or "idle". */
+  state: string;
+  powered: boolean | null;
+  /** 0..1, or null. */
+  volume: number | null;
+  muted: boolean;
+  title?: string | null;
+  artist?: string | null;
+  album?: string | null;
+  image?: string | null;
+  /** Its media player in Home Assistant, where Music Assistant exposes it there. */
+  entity_id: string | null;
+}
+
+/**
+ * The player to send music to, of Music Assistant's: the one chosen, where it
+ * is still there; else the tile's own; else one that plays; else the first.
+ */
+export function chooseTarget(players: MaPlayer[], chosen: string | null, entity: string): MaPlayer | undefined {
+  return (
+    players.find(player => player.player_id === chosen) ??
+    players.find(player => player.entity_id === entity) ??
+    players.find(player => player.state === 'playing') ??
+    players[0]
+  );
 }

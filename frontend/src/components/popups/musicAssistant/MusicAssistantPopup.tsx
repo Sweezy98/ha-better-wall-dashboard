@@ -9,12 +9,12 @@ import Segmented from '../../base/segmented/Segmented';
 import MediaControls from '../media/MediaControls';
 import MediaTimeline from '../media/MediaTimeline';
 import VolumeCard from '../media/VolumeCard';
-import { useCallService, useEntity, useHassUrl, useT } from '../../../hooks/useHa';
-import { useAudio, usePlayerArt } from '../../../hooks/useMedia';
-import { useMusicLibrary, useSignedImages, type MusicAssistantState, type PartyError } from '../../../hooks/useMusicAssistant';
-import PartyQrPopup from './PartyQrPopup';
-import { playerOn } from '../../../lib/media';
-import { LIBRARY_KINDS, type LibraryKind, type MusicItem } from '../../../lib/musicAssistant';
+import PartyControls from './PartyControls';
+import MaTransport from './MaTransport';
+import { useHassUrl, useT } from '../../../hooks/useHa';
+import { useAudio } from '../../../hooks/useMedia';
+import { useMusicLibrary, useNowPlaying, useSignedImages, type MusicAssistantState } from '../../../hooks/useMusicAssistant';
+import { LIBRARY_KINDS, type LibraryKind, type MaPlayer, type MusicItem } from '../../../lib/musicAssistant';
 import type { TranslationKey } from '../../../lib/i18n';
 
 /**
@@ -306,42 +306,39 @@ const Item: React.FC<{
   );
 };
 
-/** A player to send music to: the one chosen lit; while another plays, a button at its end moves the music here. */
-const PlayerBubble: React.FC<{ id: string; chosen: boolean; from: string; onChoose: () => void }> = ({ id, chosen, from, onChoose }) => {
+/** A player of Music Assistant's to send music to: the one chosen lit; while that one plays, a button at another's end moves the music there. */
+const PlayerBubble: React.FC<{ player: MaPlayer; chosen: boolean; moveable: boolean; onChoose: () => void; onMove: () => void }> = ({
+  player,
+  chosen,
+  moveable,
+  onChoose,
+  onMove,
+}) => {
   const t = useT();
   const theme = useTheme();
-  const callService = useCallService();
-  const entity = useEntity(id);
-  const source = useEntity(from);
-  if (!entity) return null;
-  const on = playerOn(entity);
-  const moveable = !chosen && source?.state === 'playing';
+  const state =
+    player.state === 'playing'
+      ? (player.title ?? t('media_play'))
+      : player.state === 'paused'
+        ? t('media_pause')
+        : player.powered === false
+          ? t('off')
+          : t('music_idle');
   return (
     <div className='split'>
       <Bubble
-        name={(entity.attributes.friendly_name as string | undefined) ?? id}
-        state={
-          entity.state === 'playing' ? ((entity.attributes.media_title as string | undefined) ?? t('media_play')) : on ? t('on') : t('off')
-        }
-        icon={chosen ? 'mdi:speaker-wireless' : 'mdi:speaker'}
+        name={player.name}
+        state={state}
+        icon={chosen ? 'mdi:speaker-wireless' : player.type === 'group' ? 'mdi:speaker-multiple' : 'mdi:speaker'}
         iconColor={chosen ? theme.colors.accent : undefined}
-        active={chosen || on}
+        active={chosen || player.state === 'playing'}
         lit={chosen}
         trailing={chosen ? <Icon icon='mdi:check' color={theme.colors.accent} /> : undefined}
         onClick={onChoose}
       />
       {/* Beside the bubble, not in it: a button may not hold another. */}
       {moveable && (
-        <button
-          type='button'
-          className='move'
-          aria-label={t('music_move_here')}
-          data-tip={t('music_move_here')}
-          onClick={() => {
-            void callService('music_assistant', 'transfer_queue', { source_player: from, auto_play: true }, { entity_id: id });
-            onChoose();
-          }}
-        >
+        <button type='button' className='move' aria-label={t('music_move_here')} data-tip={t('music_move_here')} onClick={onMove}>
           <Icon icon='mdi:swap-horizontal' />
         </button>
       )}
@@ -358,119 +355,101 @@ interface MusicAssistantPopupProps {
 
 /**
  * Music Assistant up close: what plays and the controls, the player it plays
- * on -- any of Music Assistant's, chosen here -- party mode and its code, and
- * the library to play from: playlists, albums, artists, tracks and radio, or
- * whatever a search finds.
+ * on -- any of Music Assistant's own, also those it keeps from Home
+ * Assistant -- party mode with its join code, and the library to play from:
+ * playlists, albums, artists, tracks and radio, or whatever a search finds.
  */
 const MusicAssistantPopup: React.FC<MusicAssistantPopupProps> = ({ open, onClose, name, music }) => {
   const theme = useTheme();
-  const player = useEntity(music.target);
-  const [code, setCode] = useState(false);
-  const subtitle = (player?.attributes.friendly_name as string | undefined) ?? music.target;
   return (
-    <>
-      <Popup
-        open={open}
-        onClose={onClose}
-        title={name}
-        subtitle={subtitle}
-        icon='mdi:music-box-multiple'
-        iconColor={theme.colors.accent}
-        full
-        fixedBody
-      >
-        <Body music={music} onShowCode={() => setCode(true)} />
-      </Popup>
-      {music.party.url && <PartyQrPopup open={open && code} onClose={() => setCode(false)} url={music.party.url} title={name} />}
-    </>
+    <Popup
+      open={open}
+      onClose={onClose}
+      title={name}
+      subtitle={music.target?.name}
+      icon='mdi:music-box-multiple'
+      iconColor={theme.colors.accent}
+      full
+      fixedBody
+    >
+      <Body music={music} />
+    </Popup>
   );
 };
 
-/** Why party mode could not be switched, in words a guest at the tablet can pass on. */
-const partyErrorKey = (error: PartyError): TranslationKey =>
-  error.code === 'needs_token' ? 'music_party_needs_token' : error.code === 'no_party' ? 'music_party_no_plugin' : 'music_party_failed';
-
-const Body: React.FC<{ music: MusicAssistantState; onShowCode: () => void }> = ({ music, onShowCode }) => {
-  const { target, players, setTarget: onTarget, entryId, party, busy: partyBusy, error: partyError, setEnabled: onParty, refresh } = music;
+const Body: React.FC<{ music: MusicAssistantState }> = ({ music }) => {
+  const t = useT();
+  const { target, players, setTarget, entryId, party, refresh } = music;
   // Opened: party mode as it is now, not as it was at the last poll.
   useEffect(() => refresh(), [refresh]);
-  const t = useT();
-  const theme = useTheme();
-  const callService = useCallService();
-  const player = useEntity(target);
-  const on = playerOn(player);
-  const art = usePlayerArt(on ? target : undefined);
-  const audio = useAudio(target, 'percent', '', '');
+  const now = useNowPlaying(target);
   const [failed, setFailed] = useState<string | null>(null);
   const [kind, setKind] = useState<LibraryKind>('playlist');
   const [query, setQuery] = useState('');
   const { items, loading, failed: libraryFailed } = useMusicLibrary(entryId, kind, query);
   // Music Assistant's own addresses for its covers, signed through the integration.
   const images = useSignedImages(items.map(item => item.image).filter((image): image is string => Boolean(image)));
-  const attributes = (player?.attributes ?? {}) as Record<string, unknown>;
+  const audio = useAudio(now?.entityId ?? '', 'percent', '', '');
 
-  const play = (item: MusicItem, enqueue: 'play' | 'add') =>
-    void callService(
-      'music_assistant',
-      'play_media',
-      { media_id: item.uri, media_type: item.kind || kind, enqueue },
-      { entity_id: target }
-    );
+  const play = (item: MusicItem, enqueue: 'play' | 'add') => {
+    if (target) void music.command('player_queues/play_media', { queue_id: target.player_id, media: [item.uri], option: enqueue });
+  };
+  const move = (to: string) => {
+    if (target) void music.command('player_queues/transfer', { source_queue_id: target.player_id, target_queue_id: to, auto_play: true });
+    setTarget(to);
+  };
 
   return (
     <StyledBody>
       <div className='column'>
         <section className='now' aria-label={t('media_now_playing')}>
-          {art && art !== failed ? (
-            <img className='cover' src={art} alt='' onError={() => setFailed(art)} />
+          {now?.image && now.image !== failed ? (
+            <img className='cover' src={now.image} alt='' onError={() => setFailed(now.image!)} />
           ) : (
             <span className='cover placeholder'>
               <Icon icon='mdi:music' />
             </span>
           )}
-          <span className='title'>{on ? ((attributes.media_title as string | undefined) ?? t('media_nothing')) : t('media_nothing')}</span>
-          {on && Boolean(attributes.media_artist || attributes.media_album_name) && (
-            <span className='artist'>{[attributes.media_artist, attributes.media_album_name].filter(Boolean).join(' · ')}</span>
+          <span className='title'>{now?.on && now.title ? now.title : t('media_nothing')}</span>
+          {now?.on && (now.artist || now.album) && <span className='artist'>{[now.artist, now.album].filter(Boolean).join(' · ')}</span>}
+          {now?.entityId ? (
+            <>
+              <MediaTimeline entityId={now.on ? now.entityId : undefined} seekable />
+              <MediaControls entityId={now.entityId} full />
+            </>
+          ) : (
+            now && <MaTransport music={music} now={now} volume />
           )}
-          <MediaTimeline entityId={on ? target : undefined} seekable />
-          <MediaControls entityId={target} full />
         </section>
-        {audio.volume.level !== null && <VolumeCard entityId={target} volume={audio.volume} />}
-        <section>
-          <h3>{t('music_play_on')}</h3>
-          <div className='bubbles'>
-            {players.map(id => (
-              <PlayerBubble key={id} id={id} chosen={id === target} from={target} onChoose={() => onTarget(id)} />
-            ))}
-          </div>
-        </section>
+        {now?.entityId && audio.volume.level !== null && <VolumeCard entityId={now.entityId} volume={audio.volume} />}
         {party.available && (
           <section>
             <h3>{t('music_party')}</h3>
-            <div className='bubbles'>
-              <Bubble
-                name={t('music_party_mode')}
-                state={
-                  partyBusy
-                    ? t('music_party_switching')
-                    : partyError
-                      ? t(partyErrorKey(partyError))
-                      : party.enabled
-                        ? t('music_party_on')
-                        : t('off')
-                }
-                icon='mdi:party-popper'
-                iconColor={party.enabled ? theme.colors.warm : undefined}
-                active={party.enabled}
-                lit={party.enabled}
-                onClick={partyBusy ? undefined : () => onParty(!party.enabled)}
-              />
-              {party.enabled && party.url && (
-                <Bubble name={t('music_party_code')} state={t('music_party_code_hint')} icon='mdi:qrcode' onClick={onShowCode} />
-              )}
-            </div>
+            <PartyControls
+              party={party}
+              busy={music.busy}
+              error={music.error}
+              setEnabled={music.setEnabled}
+              setKaraoke={music.setKaraoke}
+              displays={music.displays}
+            />
           </section>
         )}
+        <section>
+          <h3>{t('music_play_on')}</h3>
+          <div className='bubbles'>
+            {players.map(player => (
+              <PlayerBubble
+                key={player.player_id}
+                player={player}
+                chosen={player.player_id === target?.player_id}
+                moveable={player.player_id !== target?.player_id && target?.state === 'playing'}
+                onChoose={() => setTarget(player.player_id)}
+                onMove={() => move(player.player_id)}
+              />
+            ))}
+          </div>
+        </section>
       </div>
       <div className='library'>
         <div className='bar'>

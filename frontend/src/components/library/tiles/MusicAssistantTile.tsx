@@ -10,12 +10,11 @@ import MediaControls from '../../popups/media/MediaControls';
 import MediaTimeline from '../../popups/media/MediaTimeline';
 import MusicAssistantPopup from '../../popups/musicAssistant/MusicAssistantPopup';
 import PartyQrPopup from '../../popups/musicAssistant/PartyQrPopup';
-import { useEntity, useT } from '../../../hooks/useHa';
-import { useAudio, usePlayerArt } from '../../../hooks/useMedia';
-import { useMusicAssistant } from '../../../hooks/useMusicAssistant';
+import { useT } from '../../../hooks/useHa';
+import { useAudio } from '../../../hooks/useMedia';
+import { useMusicAssistant, useNowPlaying } from '../../../hooks/useMusicAssistant';
+import MaTransport from '../../popups/musicAssistant/MaTransport';
 import { pressedInside } from '../../../lib/dom';
-import { missingState } from '../../../lib/format';
-import { playerOn } from '../../../lib/media';
 
 const StyledMusic = styled(StyledTile)`
   /* Asked how big it came out, in units (one to the em): see the end. */
@@ -193,37 +192,33 @@ const StyledMusic = styled(StyledTile)`
 const MusicAssistantTile: React.FC<TileProps> = ({ tile }) => {
   const t = useT();
   const theme = useTheme();
-  const music = useMusicAssistant(tile.id, tile.entity);
-  const { target, party } = music;
-  const player = useEntity(target || undefined);
-  const on = playerOn(player);
-  const art = usePlayerArt(on ? target : undefined);
-  const audio = useAudio(target, 'percent', '', '');
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState(false);
+  const music = useMusicAssistant(tile.id, tile.entity, open);
+  const { target, party } = music;
+  const now = useNowPlaying(target);
+  const audio = useAudio(now?.entityId ?? '', 'percent', '', '');
   const [failed, setFailed] = useState<string | null>(null);
 
-  const attributes = (player?.attributes ?? {}) as Record<string, unknown>;
   const name = tile.name || t('tile_music_assistant');
-  const playerName = (attributes.friendly_name as string | undefined) ?? target;
-  const mediaTitle = attributes.media_title as string | undefined;
-  const artist = attributes.media_artist as string | undefined;
-  const missing = missingState(player?.state);
-  const title = on && mediaTitle ? mediaTitle : name;
+  const on = Boolean(now?.on);
+  const art = on ? now?.image : undefined;
+  const title = on && now?.title ? now.title : name;
   const status =
-    on && mediaTitle
-      ? [artist, attributes.media_album_name].filter(Boolean).join(' · ')
-      : !player
-        ? t('not_found')
-        : missing
-          ? t(missing)
-          : t('media_nothing');
+    on && now?.title ? [now.artist, now.album].filter(Boolean).join(' · ') : !target ? t('music_no_players') : t('media_nothing');
+  const volume = now?.entityId
+    ? audio.volume.level !== null
+      ? audio.volume.text
+      : null
+    : now?.volume != null
+      ? `${Math.round(now.volume * 100)} %`
+      : null;
   const showCode = party.enabled && party.url;
 
   return (
     <>
       <StyledMusic
-        data-on={player?.state === 'playing'}
+        data-on={now?.playing}
         data-press
         style={{ '--on-color': theme.colors.accent } as React.CSSProperties}
         role='button'
@@ -245,8 +240,8 @@ const MusicAssistantTile: React.FC<TileProps> = ({ tile }) => {
           <div className='top'>
             <span className='chip' data-tip={t('music_play_on')}>
               <Icon icon='mdi:speaker-wireless' />
-              <span>{playerName}</span>
-              {audio.volume.level !== null && <span className='volume'>· {audio.volume.muted ? t('media_muted') : audio.volume.text}</span>}
+              <span>{target?.name ?? name}</span>
+              {volume && <span className='volume'>· {now?.muted ? t('media_muted') : volume}</span>}
             </span>
             {showCode && (
               <span className='right'>
@@ -269,13 +264,29 @@ const MusicAssistantTile: React.FC<TileProps> = ({ tile }) => {
             <span className='title'>{title}</span>
             <span className='status'>{status}</span>
           </div>
-          <MediaTimeline className='timeline' entityId={on ? target : undefined} />
-          <MediaControls className='controls' entityId={target} />
+          {now?.entityId ? (
+            <>
+              <MediaTimeline className='timeline' entityId={on ? now.entityId : undefined} />
+              <MediaControls className='controls' entityId={now.entityId} />
+            </>
+          ) : (
+            now && <MaTransport className='controls' music={music} now={now} />
+          )}
         </div>
       </StyledMusic>
       {/* Beside the tile, not in it: its class rules would reach into the popup. */}
       <MusicAssistantPopup open={open} onClose={() => setOpen(false)} name={name} music={music} />
-      {party.url && <PartyQrPopup open={code} onClose={() => setCode(false)} url={party.url} title={t('music_party')} />}
+      <PartyQrPopup
+        open={code && Boolean(party.url)}
+        onClose={() => setCode(false)}
+        title={t('music_party')}
+        party={party}
+        busy={music.busy}
+        error={music.error}
+        setEnabled={music.setEnabled}
+        setKaraoke={music.setKaraoke}
+        displays={music.displays}
+      />
     </>
   );
 };

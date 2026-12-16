@@ -20,17 +20,14 @@ Pictures Music Assistant names by its own address (`http://<ip>:8095/...`)
 cannot be loaded by a dashboard served over HTTPS or from outside the house:
 the tablet asks for signed links to a proxy here instead.
 
-To show the code on a TV, the tablet draws it and hands it here; it is served
-from a route behind Home Assistant's login, which a Chromecast reaches through
-the signed link Home Assistant's cast integration makes for it.
+On a TV, the party is Music Assistant's own Party dashboard, shown on a
+"Dashboard display" with `media_player.play_media` -- the tablet does that
+with an ordinary service call.
 """
 
 from __future__ import annotations
 
 import asyncio
-import base64
-import binascii
-import secrets
 from datetime import timedelta
 from typing import Any, Final
 from urllib.parse import quote
@@ -52,14 +49,10 @@ MUSIC_ASSISTANT: Final = "music_assistant"
 # Music Assistant's Party plugin, and its switch for guests joining by code.
 PARTY_DOMAIN: Final = "party"
 PARTY_GUEST_ACCESS: Final = "enable_guest_access"
+# Its lyrics on the Party dashboard, sung along to.
+PARTY_KARAOKE: Final = "karaoke_mode"
 
-CAST_URL: Final = f"/api/{DOMAIN}/cast"
-CAST_KEY: Final = f"{DOMAIN}_cast_images"
-# A picture is a QR code on a dark card: a few hundred kilobytes at most.
-MAX_CAST_BYTES: Final = 3 * 1024 * 1024
-# The newest few, so a TV that reloads its picture still finds it.
-MAX_CAST_IMAGES: Final = 4
-
+VIEWS_KEY: Final = f"{DOMAIN}_music_views"
 IMAGE_URL: Final = f"/api/{DOMAIN}/image"
 # A cover, at most: a page of a library asks for a few dozen.
 MAX_IMAGE_BYTES: Final = 8 * 1024 * 1024
@@ -73,13 +66,13 @@ def async_register(hass: HomeAssistant) -> None:
     for handler in (
         websocket_party,
         websocket_set_party,
-        websocket_cast_image,
         websocket_images,
+        websocket_players,
+        websocket_command,
     ):
         websocket_api.async_register_command(hass, handler)
-    if CAST_KEY not in hass.data:
-        hass.data[CAST_KEY] = {}
-        hass.http.register_view(CastImageView(hass))
+    if VIEWS_KEY not in hass.data:
+        hass.data[VIEWS_KEY] = True
         hass.http.register_view(ImageProxyView(hass))
 
 
@@ -120,24 +113,32 @@ async def _party_instance(mass: Any) -> str | None:
     return None
 
 
+NO_PARTY: Final = {"available": False, "enabled": False, "url": None, "karaoke": None}
+
+
 async def party_state(mass: Any | None) -> dict[str, Any]:
-    """Whether a party can be had, whether guests can join, and the link they join by.
+    """Whether a party can be had, whether guests can join, their link, and karaoke.
 
     Music Assistant answers no link while guest access is off, so the link
-    is the answer to both.
+    is the answer to both. Karaoke is in the plugin's own settings for its
+    guests' page; None where it does not say.
     """
-    if mass is None:
-        return {"available": False, "enabled": False, "url": None}
-    if not await _party_instance(mass):
-        return {"available": False, "enabled": False, "url": None}
+    if mass is None or not await _party_instance(mass):
+        return dict(NO_PARTY)
     try:
         url = await mass.send_command("party/url")
     except Exception:  # the plugin still loading, say
         url = None
+    try:
+        config = await mass.send_command("party/config")
+    except Exception:  # an older plugin
+        config = None
+    karaoke = config.get("karaoke_mode") if isinstance(config, dict) else None
     return {
         "available": True,
         "enabled": isinstance(url, str) and bool(url),
         "url": url if isinstance(url, str) and url else None,
+        "karaoke": karaoke if isinstance(karaoke, bool) else None,
     }
 
 
@@ -170,9 +171,9 @@ def _admin_token(hass: HomeAssistant) -> str:
 
 
 async def _save_as_admin(
-    hass: HomeAssistant, url: str, token: str, instance: str, enabled: bool
+    hass: HomeAssistant, url: str, token: str, instance: str, values: dict[str, Any]
 ) -> None:
-    """Switch guest access on a connection of our own, as the administrator.
+    """Change the Party plugin's settings on a connection of our own, as the administrator.
 
     Home Assistant's integration depends on Music Assistant's client, so it is
     there wherever Music Assistant is; imported here so its absence costs only
@@ -186,7 +187,7 @@ async def _save_as_admin(
         await client.send_command(
             "config/providers/save",
             provider_domain=PARTY_DOMAIN,
-            values={PARTY_GUEST_ACCESS: enabled},
+            values=values,
             instance_id=instance,
         )
 
@@ -195,14 +196,15 @@ async def _save_as_admin(
     {
         vol.Required("type"): f"{DOMAIN}/music_assistant/set_party",
         vol.Required("entity_id"): str,
-        vol.Required("enabled"): bool,
+        vol.Optional("enabled"): bool,
+        vol.Optional("karaoke"): bool,
     }
 )
 @websocket_api.async_response
 async def websocket_set_party(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Let guests join, or stop them: the Party plugin's guest access."""
+    """Let guests join or stop them, karaoke on or off: the Party plugin's settings."""
     entry = _entry(hass, msg["entity_id"])
     mass = _client(hass, msg["entity_id"])
     instance = await _party_instance(mass) if mass else None
@@ -220,15 +222,25 @@ async def websocket_set_party(
             "in Better Wall Dashboard's options",
         )
         return
+    values = {
+        key: msg[name]
+        for name, key in (("enabled", PARTY_GUEST_ACCESS), ("karaoke", PARTY_KARAOKE))
+        if name in msg
+    }
+    if not values:
+        connection.send_result(msg["id"], await party_state(mass))
+        return
     try:
-        await _save_as_admin(hass, entry.data["url"], token, instance, msg["enabled"])
+        await _save_as_admin(hass, entry.data["url"], token, instance, values)
     except Exception as err:  # reported, not raised: a wrong token, say
         connection.send_error(msg["id"], "failed", str(err) or type(err).__name__)
         return
     # Saving reloads the plugin: its link comes back once it has.
     state = await party_state(mass)
     for _ in range(10):
-        if state["enabled"] == msg["enabled"]:
+        if state["enabled"] == msg.get("enabled", state["enabled"]) and state[
+            "karaoke"
+        ] in (None, msg.get("karaoke", state["karaoke"])):
             break
         await asyncio.sleep(0.5)
         state = await party_state(mass)
@@ -262,54 +274,111 @@ def websocket_images(
     connection.send_result(msg["id"], links)
 
 
+def _player(hass: HomeAssistant, raw: Any) -> dict[str, Any] | None:
+    """A Music Assistant player as the tablet needs it, or None for one not to list."""
+    if not isinstance(raw, dict) or not raw.get("player_id"):
+        return None
+    if raw.get("enabled") is False or raw.get("hide_in_ui") is True:
+        return None
+    media = (
+        raw.get("current_media") if isinstance(raw.get("current_media"), dict) else {}
+    )
+    volume = raw.get("volume_level")
+    player_id = str(raw["player_id"])
+    return {
+        "player_id": player_id,
+        "name": str(raw.get("display_name") or raw.get("name") or player_id),
+        "type": raw.get("type"),
+        "available": raw.get("available") is not False,
+        "state": raw.get("playback_state") or "idle",
+        "powered": raw.get("powered"),
+        "volume": volume / 100 if isinstance(volume, (int, float)) else None,
+        "muted": raw.get("volume_muted") is True,
+        "title": media.get("title"),
+        "artist": media.get("artist"),
+        "album": media.get("album"),
+        "image": media.get("image_url"),
+        # Its media player in Home Assistant, where Music Assistant exposes it there.
+        "entity_id": er.async_get(hass).async_get_entity_id(
+            "media_player", MUSIC_ASSISTANT, player_id
+        ),
+    }
+
+
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): f"{DOMAIN}/cast_image",
-        vol.Required("image"): str,
+        vol.Required("type"): f"{DOMAIN}/music_assistant/players",
+        vol.Required("entity_id"): str,
     }
 )
-@callback
-def websocket_cast_image(
+@websocket_api.async_response
+async def websocket_players(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Keep a PNG the tablet drew, and answer the path to cast it from."""
+    """Every player Music Assistant has, whether or not it shows it to Home Assistant."""
+    mass = _client(hass, msg["entity_id"])
+    if mass is None:
+        connection.send_result(msg["id"], [])
+        return
     try:
-        data = base64.b64decode(msg["image"], validate=True)
-    except binascii.Error, ValueError:
-        connection.send_error(msg["id"], "invalid", "Not base64")
+        raw = await mass.send_command("players/all", return_unavailable=False)
+    except Exception as err:  # reported, not raised
+        connection.send_error(msg["id"], "failed", str(err) or type(err).__name__)
         return
-    if len(data) > MAX_CAST_BYTES or not data.startswith(b"\x89PNG\r\n\x1a\n"):
-        connection.send_error(msg["id"], "invalid", "Not a PNG, or too large")
-        return
-    images: dict[str, bytes] = hass.data.setdefault(CAST_KEY, {})
-    token = secrets.token_hex(16)
-    images[token] = data
-    while len(images) > MAX_CAST_IMAGES:
-        images.pop(next(iter(images)))
-    connection.send_result(msg["id"], {"path": f"{CAST_URL}/{token}.png"})
+    players = [player for item in raw or [] if (player := _player(hass, item))]
+    players.sort(key=lambda player: player["name"].lower())
+    connection.send_result(msg["id"], players)
 
 
-class CastImageView(HomeAssistantView):
-    """A picture kept for a TV, behind Home Assistant's login.
+# What the tablet may ask Music Assistant to do with a player: play from the
+# library, move a queue, and a player's own buttons. Nothing that changes a
+# setting or the library.
+COMMANDS: Final = frozenset(
+    {
+        "player_queues/play_media",
+        "player_queues/transfer",
+        "players/cmd/play",
+        "players/cmd/pause",
+        "players/cmd/play_pause",
+        "players/cmd/stop",
+        "players/cmd/next",
+        "players/cmd/previous",
+        "players/cmd/power",
+        "players/cmd/volume_up",
+        "players/cmd/volume_down",
+        "players/cmd/volume_set",
+        "players/cmd/volume_mute",
+    }
+)
 
-    A cast device is given a signed link to it: Home Assistant's media player
-    signs a path of its own before it hands it over.
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/music_assistant/command",
+        vol.Required("entity_id"): str,
+        vol.Required("command"): vol.In(sorted(COMMANDS)),
+        vol.Optional("args", default={}): dict,
+    }
+)
+@websocket_api.async_response
+async def websocket_command(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """One of the player commands above, sent to Music Assistant for the tablet.
+
+    For players Music Assistant keeps from Home Assistant as much as for the
+    others: one way to play on any of them.
     """
-
-    url = f"{CAST_URL}/{{token}}.png"
-    name = f"api:{DOMAIN}:cast"
-    requires_auth = True
-
-    def __init__(self, hass: HomeAssistant) -> None:
-        self._hass = hass
-
-    async def get(self, request: web.Request, token: str) -> web.Response:
-        data = self._hass.data.get(CAST_KEY, {}).get(token)
-        if data is None:
-            return web.Response(status=404)
-        return web.Response(
-            body=data, content_type="image/png", headers={"Cache-Control": "no-store"}
-        )
+    mass = _client(hass, msg["entity_id"])
+    if mass is None:
+        connection.send_error(msg["id"], "not_found", "No Music Assistant")
+        return
+    try:
+        await mass.send_command(msg["command"], **msg["args"])
+    except Exception as err:  # reported, not raised
+        connection.send_error(msg["id"], "failed", str(err) or type(err).__name__)
+        return
+    connection.send_result(msg["id"])
 
 
 class ImageProxyView(HomeAssistantView):

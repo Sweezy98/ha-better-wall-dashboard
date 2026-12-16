@@ -106,16 +106,21 @@ Picked from a library in the editor; each offers only the entities it can work w
   warnings by name.
 - **Music Assistant** — where [Music Assistant] is installed, given a player to start with: what
   plays, as the media tile has it — the art behind, the player it plays on and its volume, the
-  track and its controls. A tap opens the details: what plays with its controls and volume, the
-  **player to play on** — any of Music Assistant's, remembered by the tablet, with a button to move
-  what plays there — and the **library**: playlists, albums, artists, tracks and radio as covers
-  to play with a tap or add to the queue, and a search through the library and its providers.
-  Covers Music Assistant serves from its own address come through Home Assistant, so they show on a
-  dashboard opened over HTTPS or from outside the house too. A bottom-bar button can open the same
-  details straight away.
-  **Party mode** switches Music Assistant's Party plugin's guest access on and off; while it is on,
-  its **join code** is on the tile for guests to scan, shown large on a tap, and sent to a
-  Chromecast in one more — drawn as a card the TV shows.
+  track and its controls. A tap opens the details: what plays with its controls and volume,
+  **party mode** with its join code right there, karaoke, and the Party dashboard on each of Music
+  Assistant's displays; the **player to play on** — any of Music Assistant's own, also those it
+  does not show Home Assistant, remembered by the tablet, with a button to move what plays there;
+  and the **library**: playlists, albums, artists, tracks and radio as covers to play with a tap or
+  add to the queue, and a search through the library and its providers. Covers Music Assistant
+  serves from its own address come through Home Assistant, so they show on a dashboard opened over
+  HTTPS or from outside the house too. A bottom-bar button can open the same details straight away.
+  While party mode is on, its **join code** is on the tile too.
+- **Party mode** — Music Assistant's party mode as a tile of its own: a tap starts the party, the
+  join code then fills the tile for guests to scan straight off the wall, and another tap ends it;
+  a double tap shows the code large, with karaoke and the Party dashboard on the TV. Started from
+  the dashboard, the party goes on Music Assistant's displays by itself — its own Party dashboard,
+  which leaves what plays alone — and comes off them when it ends. If you like, the tile is there
+  only while Music Assistant plays something (or a party is on).
 - **Media player** — see [below](#the-media-player-tile).
 
 A device that cannot be reached says so — *unavailable* or *unknown* — rather than passing for off.
@@ -283,10 +288,13 @@ Switching it **from the tablet** needs one thing more: Home Assistant's connecti
 Assistant is a service account that may not change Music Assistant's settings. Create a long-lived
 token for a Music Assistant administrator (in Music Assistant, under your profile) and enter it in
 *Settings → Devices & services → Better Wall Dashboard → Configure*. It stays in Home Assistant and
-is never sent to a tablet. Anyone at a tablet can then switch party mode, as anyone there can start
-the music. To show the code on a TV, a Google Cast
-device must be in Home Assistant (the [Google Cast] integration); the picture is served by Home
-Assistant behind its login, on a link signed for that cast.
+is never sent to a tablet. Anyone at a tablet can then switch party mode and karaoke, as anyone
+there can start the music.
+
+On a TV, the party is Music Assistant's own **Party dashboard**, shown on a *Dashboard display* —
+a Chromecast running Music Assistant's receiver, say, which Home Assistant lists as a media player
+of the *TV* class (Music Assistant 2.10 or later). It is a screen of its own: showing it stops
+nothing that plays.
 
 ### Privacy
 
@@ -365,4 +373,3 @@ MIT
 [Denon AVR (HACS)]: https://github.com/LaserGuruGuy/denon_avr
 [Home Connect Local]: https://github.com/chris-mc1/homeconnect_local_hass
 [Music Assistant]: https://www.home-assistant.io/integrations/music_assistant/
-[Google Cast]: https://www.home-assistant.io/integrations/cast/
