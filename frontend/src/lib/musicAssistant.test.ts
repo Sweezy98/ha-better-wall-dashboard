@@ -5,6 +5,9 @@ import {
   musicDisplays,
   musicItem,
   musicPlayers,
+  NO_QUEUE,
+  queueItemFree,
+  readQueue,
   searchItems,
   showsParty,
   type MaPlayer,
@@ -81,5 +84,48 @@ describe('music assistant', () => {
     expect(chooseTarget(players, 'gone', 'media_player.c')?.player_id).toBe('c');
     expect(chooseTarget(players, null, 'media_player.x')?.player_id).toBe('b');
     expect(chooseTarget([], null, '')).toBeUndefined();
+  });
+});
+
+describe('music assistant queue', () => {
+  const raw = {
+    queue_id: 'kitchen',
+    current_index: 2,
+    total: 6,
+    locked_index: 3,
+    items: [
+      { queue_item_id: 'q3', index: 2, name: 'Now', artist: 'Band', album: 'Record', duration: 200, image: 'http://ma/x', available: true },
+      { queue_item_id: 'q4', index: 3, name: 'Buffered', duration: 0 },
+      { queue_item_id: 'q5', index: 4, name: '', available: false },
+      { queue_item_id: 'q6' },
+      'nonsense',
+    ],
+  };
+
+  it('reads the integration answer leniently', () => {
+    const queue = readQueue(raw);
+    expect(queue).toMatchObject({ queueId: 'kitchen', currentIndex: 2, total: 6, lockedIndex: 3 });
+    expect(queue.items.map(item => item.id)).toEqual(['q3', 'q4', 'q5']);
+    expect(queue.items[0]).toEqual({
+      id: 'q3',
+      index: 2,
+      name: 'Now',
+      artist: 'Band',
+      album: 'Record',
+      duration: 200,
+      image: 'http://ma/x',
+      available: true,
+    });
+    expect(queue.items[1].duration).toBeNull();
+    expect(queue.items[2]).toMatchObject({ name: 'q5', available: false });
+    expect(readQueue(null)).toEqual(NO_QUEUE);
+    expect(readQueue({ items: 'x' }).items).toEqual([]);
+  });
+
+  it('frees only what is neither playing nor with the player', () => {
+    const queue = readQueue(raw);
+    expect(queue.items.map(item => queueItemFree(queue, item))).toEqual([false, false, true]);
+    const unlocked = { ...queue, lockedIndex: null };
+    expect(unlocked.items.map(item => queueItemFree(unlocked, item))).toEqual([false, true, true]);
   });
 });

@@ -58,6 +58,10 @@ IMAGE_URL: Final = f"/api/{DOMAIN}/image"
 MAX_IMAGE_BYTES: Final = 8 * 1024 * 1024
 MAX_IMAGES_PER_CALL: Final = 200
 IMAGE_LINK_LIFETIME: Final = timedelta(hours=12)
+# How much of a queue the details list: what plays and what comes after.
+QUEUE_LIMIT: Final = 100
+# The size of a queue's thumbnails, asked from Music Assistant's image proxy.
+QUEUE_THUMB: Final = 128
 
 
 @callback
@@ -68,6 +72,7 @@ def async_register(hass: HomeAssistant) -> None:
         websocket_set_party,
         websocket_images,
         websocket_players,
+        websocket_queue,
         websocket_command,
     ):
         websocket_api.async_register_command(hass, handler)
@@ -330,13 +335,138 @@ async def websocket_players(
     connection.send_result(msg["id"], players)
 
 
+def _image_url(image: Any, base: str | None) -> str | None:
+    """The address of one of Music Assistant's images, as its own clients make it.
+
+    By the opaque id its server adds (a small thumbnail), else the image's own
+    address where anyone can load it, else the older proxy link by path.
+    """
+    if not isinstance(image, dict) or not isinstance(image.get("path"), str):
+        return None
+    if base and image.get("proxy_id"):
+        return f"{base}/imageproxy/{image['proxy_id']}?size={QUEUE_THUMB}"
+    if image.get("remotely_accessible") and image["path"].startswith(
+        ("http://", "https://")
+    ):
+        return image["path"]
+    if base and image.get("provider"):
+        path = quote(quote(image["path"], safe=""), safe="")
+        return (
+            f"{base}/imageproxy?path={path}"
+            f"&provider={quote(str(image['provider']), safe='')}&size={QUEUE_THUMB}"
+        )
+    return None
+
+
+def _queue_item(raw: Any, index: int, base: str | None) -> dict[str, Any] | None:
+    """A queue's item as the tablet lists it, or None for what is not one."""
+    if not isinstance(raw, dict) or not raw.get("queue_item_id"):
+        return None
+    media = raw.get("media_item") if isinstance(raw.get("media_item"), dict) else {}
+    artists = media.get("artists") if isinstance(media.get("artists"), list) else []
+    album = media.get("album") if isinstance(media.get("album"), dict) else {}
+    image = raw.get("image")
+    if not isinstance(image, dict):
+        metadata = (
+            media.get("metadata") if isinstance(media.get("metadata"), dict) else {}
+        )
+        images = (
+            metadata.get("images") if isinstance(metadata.get("images"), list) else []
+        )
+        image = next(iter(images), None)
+    duration = raw.get("duration")
+    return {
+        "queue_item_id": str(raw["queue_item_id"]),
+        "index": index,
+        "name": str(media.get("name") or raw.get("name") or ""),
+        "artist": " / ".join(
+            str(artist["name"])
+            for artist in artists
+            if isinstance(artist, dict) and artist.get("name")
+        )
+        or None,
+        "album": album.get("name") or None,
+        "duration": duration if isinstance(duration, (int, float)) else None,
+        "image": _image_url(image, base),
+        "available": raw.get("available") is not False,
+    }
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/music_assistant/queue",
+        vol.Required("entity_id"): str,
+        vol.Required("player_id"): str,
+    }
+)
+@websocket_api.async_response
+async def websocket_queue(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """The queue a Music Assistant player plays from: what plays, and what comes next.
+
+    Its active queue -- a player in a group plays the group's. Read with Home
+    Assistant's client, as Music Assistant's own clients read it.
+    """
+    empty: dict[str, Any] = {
+        "queue_id": None,
+        "current_index": None,
+        "total": 0,
+        "locked_index": None,
+        "items": [],
+    }
+    mass = _client(hass, msg["entity_id"])
+    if mass is None:
+        connection.send_result(msg["id"], empty)
+        return
+    try:
+        queue = await mass.send_command(
+            "player_queues/get_active_queue", player_id=msg["player_id"]
+        )
+        if not isinstance(queue, dict) or not queue.get("queue_id"):
+            connection.send_result(msg["id"], empty)
+            return
+        current = queue.get("current_index")
+        offset = current if isinstance(current, int) and current > 0 else 0
+        raw = await mass.send_command(
+            "player_queues/items",
+            queue_id=queue["queue_id"],
+            limit=QUEUE_LIMIT,
+            offset=offset,
+        )
+    except Exception as err:  # reported, not raised
+        connection.send_error(msg["id"], "failed", str(err) or type(err).__name__)
+        return
+    base = getattr(getattr(mass, "server_info", None), "base_url", None)
+    items = [
+        item
+        for number, entry in enumerate(raw if isinstance(raw, list) else [])
+        if (item := _queue_item(entry, offset + number, base))
+    ]
+    locked = queue.get("last_locked_index")
+    total = queue.get("items")
+    connection.send_result(
+        msg["id"],
+        {
+            "queue_id": str(queue["queue_id"]),
+            "current_index": current if isinstance(current, int) else None,
+            "total": total if isinstance(total, int) else len(items),
+            "locked_index": locked if isinstance(locked, int) else None,
+            "items": items,
+        },
+    )
+
+
 # What the tablet may ask Music Assistant to do with a player: play from the
-# library, move a queue, and a player's own buttons. Nothing that changes a
-# setting or the library.
+# library, move a queue or what is in it, and a player's own buttons. Nothing
+# that changes a setting or the library.
 COMMANDS: Final = frozenset(
     {
         "player_queues/play_media",
         "player_queues/transfer",
+        "player_queues/play_index",
+        "player_queues/delete_item",
+        "player_queues/move_item",
         "players/cmd/play",
         "players/cmd/pause",
         "players/cmd/play_pause",

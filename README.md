@@ -110,8 +110,11 @@ Picked from a library in the editor; each offers only the entities it can work w
   **party mode** with its join code right there, karaoke, and the Party dashboard on each of Music
   Assistant's displays; the **player to play on** — any of Music Assistant's own, also those it
   does not show Home Assistant, remembered by the tablet, with a button to move what plays there;
-  and the **library**: playlists, albums, artists, tracks and radio as covers to play with a tap or
-  add to the queue, and a search through the library and its providers. Covers Music Assistant
+  the **queue** of that player — what plays and what comes next, with thumbnails and lengths: a tap
+  plays from that song on, and a song not yet with the player can be played next or taken out; it
+  opens first when something plays — and the **library**: playlists, albums, artists, tracks and
+  radio as covers to play with a tap or add to the queue, and a search through the library and its
+  providers. Covers Music Assistant
   serves from its own address come through Home Assistant, so they show on a dashboard opened over
   HTTPS or from outside the house too. A bottom-bar button can open the same details straight away.
   While party mode is on, its **join code** is on the tile too.

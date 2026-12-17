@@ -20,6 +20,7 @@ class FakeMass:
         self.guests = False
         self.karaoke = False
         self.saved: list[dict[str, Any]] = []
+        self.server_info = FakeServerInfo()
 
     async def send_command(self, command: str, **kwargs: Any) -> Any:
         if command == "config/providers":
@@ -42,6 +43,50 @@ class FakeMass:
                 {"player_id": "hidden", "name": "Hidden", "hide_in_ui": True},
                 {"player_id": "attic", "name": "attic room", "enabled": True},
             ]
+        if command == "player_queues/get_active_queue":
+            assert kwargs == {"player_id": "kitchen"}
+            return {
+                "queue_id": "kitchen",
+                "items": 5,
+                "current_index": 2,
+                "last_locked_index": 3,
+            }
+        if command == "player_queues/items":
+            assert kwargs == {"queue_id": "kitchen", "limit": 100, "offset": 2}
+            return [
+                {
+                    "queue_item_id": "q3",
+                    "name": "Band - Now",
+                    "duration": 200,
+                    "media_item": {
+                        "name": "Now",
+                        "artists": [{"name": "Band"}, {"name": "Guest"}],
+                        "album": {"name": "Record"},
+                    },
+                    "image": {
+                        "path": "/covers/now.jpg",
+                        "provider": "filesystem",
+                        "proxy_id": "abc",
+                    },
+                },
+                {
+                    "queue_item_id": "q4",
+                    "name": "Radio stream",
+                    "duration": None,
+                    "image": {
+                        "path": "https://cdn/radio.png",
+                        "provider": "radiobrowser",
+                        "remotely_accessible": True,
+                    },
+                },
+                {
+                    "queue_item_id": "q5",
+                    "name": "Old",
+                    "duration": 90,
+                    "image": {"path": "/a b/c.jpg", "provider": "fs"},
+                },
+                {"no": "id"},
+            ]
         if command.startswith(("players/cmd/", "player_queues/")):
             self.saved.append({"command": command, **kwargs})
             return None
@@ -53,6 +98,12 @@ class FakeMass:
             self.karaoke = kwargs["values"].get("karaoke_mode", self.karaoke)
             return {}
         raise AssertionError(command)
+
+
+class FakeServerInfo:
+    """The server's address, as Home Assistant's client keeps it."""
+
+    base_url = "http://ma:8095"
 
 
 class FakeEntry:
@@ -290,3 +341,93 @@ async def test_only_player_commands_are_passed_on(
     )
     result = await client.receive_json()
     assert not result["success"]
+
+
+async def test_the_queue_lists_what_plays_and_what_comes_next(
+    hass, hass_ws_client, monkeypatch
+) -> None:
+    """From the item playing on, with names, makers and thumbnails Music Assistant makes."""
+    await _setup(hass, monkeypatch, FakeMass())
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {
+            "type": f"{DOMAIN}/music_assistant/queue",
+            "entity_id": "media_player.x",
+            "player_id": "kitchen",
+        }
+    )
+    result = await client.receive_json()
+    assert result["success"], result
+    queue = result["result"]
+    assert (queue["queue_id"], queue["current_index"], queue["total"]) == (
+        "kitchen",
+        2,
+        5,
+    )
+    assert queue["locked_index"] == 3
+    now, radio, old = queue["items"]
+    assert now == {
+        "queue_item_id": "q3",
+        "index": 2,
+        "name": "Now",
+        "artist": "Band / Guest",
+        "album": "Record",
+        "duration": 200,
+        "image": "http://ma:8095/imageproxy/abc?size=128",
+        "available": True,
+    }
+    assert (radio["index"], radio["name"], radio["artist"]) == (
+        3,
+        "Radio stream",
+        None,
+    )
+    assert radio["image"] == "https://cdn/radio.png"
+    assert old["image"] == (
+        "http://ma:8095/imageproxy?path=%252Fa%2520b%252Fc.jpg&provider=fs&size=128"
+    )
+
+
+async def test_no_queue_without_music_assistant(
+    hass, hass_ws_client, monkeypatch
+) -> None:
+    await _setup(hass, monkeypatch, None)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {
+            "type": f"{DOMAIN}/music_assistant/queue",
+            "entity_id": "media_player.x",
+            "player_id": "kitchen",
+        }
+    )
+    result = await client.receive_json()
+    assert result["success"]
+    assert result["result"]["items"] == []
+
+
+async def test_a_queue_item_is_played_from_and_removed(
+    hass, hass_ws_client, monkeypatch
+) -> None:
+    mass = FakeMass()
+    await _setup(hass, monkeypatch, mass)
+    client = await hass_ws_client(hass)
+    for command, args in (
+        ("player_queues/play_index", {"queue_id": "kitchen", "index": "q4"}),
+        (
+            "player_queues/delete_item",
+            {"queue_id": "kitchen", "item_id_or_index": "q5"},
+        ),
+        (
+            "player_queues/move_item",
+            {"queue_id": "kitchen", "queue_item_id": "q5", "pos_shift": 0},
+        ),
+    ):
+        await client.send_json_auto_id(
+            {
+                "type": f"{DOMAIN}/music_assistant/command",
+                "entity_id": "media_player.x",
+                "command": command,
+                "args": args,
+            }
+        )
+        assert (await client.receive_json())["success"]
+        assert mass.saved[-1] == {"command": command, **args}

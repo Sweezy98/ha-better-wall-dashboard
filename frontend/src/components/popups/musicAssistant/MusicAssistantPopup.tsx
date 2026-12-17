@@ -11,16 +11,17 @@ import MediaTimeline from '../media/MediaTimeline';
 import VolumeCard from '../media/VolumeCard';
 import PartyControls from './PartyControls';
 import MaTransport from './MaTransport';
+import QueueList from './QueueList';
 import { useHassUrl, useT } from '../../../hooks/useHa';
 import { useAudio } from '../../../hooks/useMedia';
-import { useMusicLibrary, useNowPlaying, useSignedImages, type MusicAssistantState } from '../../../hooks/useMusicAssistant';
-import { LIBRARY_KINDS, type LibraryKind, type MaPlayer, type MusicItem } from '../../../lib/musicAssistant';
+import { useMaQueue, useMusicLibrary, useNowPlaying, useSignedImages, type MusicAssistantState } from '../../../hooks/useMusicAssistant';
+import { LIBRARY_KINDS, type LibraryKind, type MaPlayer, type MusicItem, type QueueItem } from '../../../lib/musicAssistant';
 import type { TranslationKey } from '../../../lib/i18n';
 
 /**
- * One screen: what plays, where to, and the party at the left; the library at
- * the right, its kinds as tabs over a grid of covers, a search over them.
- * Only the grid scrolls.
+ * One screen: what plays, where to, and the party at the left; at the right
+ * the queue, or the library -- its kinds as tabs over a grid of covers, a
+ * search over them. Only the list or the grid scrolls.
  */
 const StyledBody = styled.div`
   flex: 1 1 auto;
@@ -252,6 +253,9 @@ const StyledItem = styled.div`
   }
 `;
 
+/** What the right side shows: the queue, or a kind of the library. */
+type View = 'queue' | LibraryKind;
+
 const KIND_ICONS: Record<LibraryKind, string> = {
   playlist: 'mdi:playlist-music',
   album: 'mdi:album',
@@ -384,9 +388,13 @@ const Body: React.FC<{ music: MusicAssistantState }> = ({ music }) => {
   useEffect(() => refresh(), [refresh]);
   const now = useNowPlaying(target);
   const [failed, setFailed] = useState<string | null>(null);
-  const [kind, setKind] = useState<LibraryKind>('playlist');
+  // Opened while something plays: its queue first; else the library.
+  const [view, setView] = useState<View>(() => (target?.state === 'playing' || target?.state === 'paused' ? 'queue' : 'playlist'));
+  const queueShown = view === 'queue';
+  const kind: LibraryKind = queueShown ? 'playlist' : view;
   const [query, setQuery] = useState('');
-  const { items, loading, failed: libraryFailed } = useMusicLibrary(entryId, kind, query);
+  const { items, loading, failed: libraryFailed } = useMusicLibrary(queueShown ? null : entryId, kind, query);
+  const { queue, loaded: queueLoaded, refresh: refreshQueue } = useMaQueue(music.entity || undefined, target?.player_id, queueShown);
   // Music Assistant's own addresses for its covers, signed through the integration.
   const images = useSignedImages(items.map(item => item.image).filter((image): image is string => Boolean(image)));
   const audio = useAudio(now?.entityId ?? '', 'percent', '', '');
@@ -394,6 +402,13 @@ const Body: React.FC<{ music: MusicAssistantState }> = ({ music }) => {
   const play = (item: MusicItem, enqueue: 'play' | 'add') => {
     if (target) void music.command('player_queues/play_media', { queue_id: target.player_id, media: [item.uri], option: enqueue });
   };
+  /** A change to the queue, then the queue asked again: it shows at once, not at the next poll. */
+  const inQueue = (command: string, args: Record<string, unknown>) => {
+    if (queue.queueId) void music.command(command, { queue_id: queue.queueId, ...args })?.finally(refreshQueue);
+  };
+  const playFrom = (item: QueueItem) => inQueue('player_queues/play_index', { index: item.id });
+  const playNext = (item: QueueItem) => inQueue('player_queues/move_item', { queue_item_id: item.id, pos_shift: 0 });
+  const remove = (item: QueueItem) => inQueue('player_queues/delete_item', { item_id_or_index: item.id });
   const move = (to: string) => {
     if (target) void music.command('player_queues/transfer', { source_queue_id: target.player_id, target_queue_id: to, auto_play: true });
     setTarget(to);
@@ -455,24 +470,33 @@ const Body: React.FC<{ music: MusicAssistantState }> = ({ music }) => {
         <div className='bar'>
           <Segmented
             label={t('music_library')}
-            value={kind}
-            options={LIBRARY_KINDS.map(value => ({ value, label: t(KIND_LABELS[value]) }))}
-            onChange={setKind}
+            value={view}
+            options={[
+              { value: 'queue' as View, label: t('music_queue') },
+              ...LIBRARY_KINDS.map(value => ({ value: value as View, label: t(KIND_LABELS[value]) })),
+            ]}
+            onChange={setView}
           />
-          <label className='search'>
-            <Icon icon='mdi:magnify' />
-            <input type='search' value={query} placeholder={t('music_search')} onChange={event => setQuery(event.target.value)} />
-          </label>
+          {!queueShown && (
+            <label className='search'>
+              <Icon icon='mdi:magnify' />
+              <input type='search' value={query} placeholder={t('music_search')} onChange={event => setQuery(event.target.value)} />
+            </label>
+          )}
         </div>
-        <div className='grid'>
-          {items.map(item => (
-            <Item key={item.uri} item={item} kind={kind} image={item.image && (images[item.image] || undefined)} onPlay={play} />
-          ))}
-          {!entryId && <span className='empty'>{t('not_found')}</span>}
-          {entryId && loading && items.length === 0 && <span className='empty'>{t('music_loading')}</span>}
-          {entryId && !loading && libraryFailed && <span className='empty'>{t('music_failed')}</span>}
-          {entryId && !loading && !libraryFailed && items.length === 0 && <span className='empty'>{t('music_nothing_found')}</span>}
-        </div>
+        {queueShown ? (
+          <QueueList queue={queue} loading={!queueLoaded} onPlay={playFrom} onNext={playNext} onRemove={remove} />
+        ) : (
+          <div className='grid'>
+            {items.map(item => (
+              <Item key={item.uri} item={item} kind={kind} image={item.image && (images[item.image] || undefined)} onPlay={play} />
+            ))}
+            {!entryId && <span className='empty'>{t('not_found')}</span>}
+            {entryId && loading && items.length === 0 && <span className='empty'>{t('music_loading')}</span>}
+            {entryId && !loading && libraryFailed && <span className='empty'>{t('music_failed')}</span>}
+            {entryId && !loading && !libraryFailed && items.length === 0 && <span className='empty'>{t('music_nothing_found')}</span>}
+          </div>
+        )}
       </div>
     </StyledBody>
   );

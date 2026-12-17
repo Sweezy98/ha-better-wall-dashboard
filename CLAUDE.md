@@ -563,6 +563,15 @@ says so on purpose.
   it (`expose_to_ha`). List them with `players/all` and play through
   `player_queues/play_media` (`queue_id` = player id); the HA entity, where
   there is one, is found by unique id = player id.
+- **A player's queue** is `player_queues/get_active_queue` (player id; a
+  grouped player answers the group's queue) then `player_queues/items`
+  (`queue_id`, `limit`, `offset` = `current_index`). HA's
+  `music_assistant.get_queue` gives only the current and next item. Queue items
+  carry a `MediaItemImage` dict, not a URL: build it as MA's client does
+  (`<base_url>/imageproxy/<proxy_id>?size=`, else the path if
+  `remotely_accessible`, else the double-quoted legacy `?path=&provider=`), and
+  sign it like any cover. Items up to `last_locked_index` are with the player:
+  `move_item` / `delete_item` fail for them, so offer neither.
 - **Moon** integration: `sensor.moon_phase`, eight named states; compute the shape
   yourself from the moon's age if you want to draw it.
 

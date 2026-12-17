@@ -156,3 +156,71 @@ export function chooseTarget(players: MaPlayer[], chosen: string | null, entity:
     players[0]
   );
 }
+
+/** An item of a player's queue, as the integration lists it. */
+export interface QueueItem {
+  /** Music Assistant's id of this place in the queue. */
+  id: string;
+  /** Its place in the queue, counted from 0. */
+  index: number;
+  name: string;
+  artist: string | null;
+  album: string | null;
+  /** Seconds, where known. */
+  duration: number | null;
+  image: string | null;
+  available: boolean;
+}
+
+/** The queue a player plays from: the item playing and those after it. */
+export interface MaQueue {
+  queueId: string | null;
+  currentIndex: number | null;
+  /** How many items the whole queue holds, also those already played. */
+  total: number;
+  /** Items up to this place are with the player already: they can be neither moved nor removed. */
+  lockedIndex: number | null;
+  items: QueueItem[];
+}
+
+export const NO_QUEUE: MaQueue = { queueId: null, currentIndex: null, total: 0, lockedIndex: null, items: [] };
+
+const whole = (value: unknown): number | null => (typeof value === 'number' && Number.isInteger(value) ? value : null);
+
+/** The integration's answer to `music_assistant/queue`, read leniently. */
+export function readQueue(raw: unknown): MaQueue {
+  if (!raw || typeof raw !== 'object') return NO_QUEUE;
+  const answer = raw as Record<string, unknown>;
+  const items = (Array.isArray(answer.items) ? answer.items : [])
+    .map((entry): QueueItem | null => {
+      if (!entry || typeof entry !== 'object') return null;
+      const item = entry as Record<string, unknown>;
+      const id = text(item.queue_item_id);
+      const index = whole(item.index);
+      if (!id || index === null) return null;
+      const duration = typeof item.duration === 'number' && item.duration > 0 ? item.duration : null;
+      return {
+        id,
+        index,
+        name: text(item.name) || id,
+        artist: text(item.artist) || null,
+        album: text(item.album) || null,
+        duration,
+        image: text(item.image) || null,
+        available: item.available !== false,
+      };
+    })
+    .filter((item): item is QueueItem => item !== null);
+  return {
+    queueId: text(answer.queue_id) || null,
+    currentIndex: whole(answer.current_index),
+    total: whole(answer.total) ?? items.length,
+    lockedIndex: whole(answer.locked_index),
+    items,
+  };
+}
+
+/** Whether an item of the queue may still be moved or removed: not playing, and not yet handed to the player. */
+export function queueItemFree(queue: MaQueue, item: QueueItem): boolean {
+  return item.index > Math.max(queue.currentIndex ?? -1, queue.lockedIndex ?? -1);
+}

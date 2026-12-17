@@ -8,7 +8,10 @@ import {
   libraryItems,
   musicDisplays,
   NO_PARTY,
+  NO_QUEUE,
+  readQueue,
   showsParty,
+  type MaQueue,
   type MaPlayer,
   searchItems,
   type LibraryKind,
@@ -222,7 +225,45 @@ export function useMusicAssistant(key: string, entity: string, fast = false) {
       connection?.sendMessagePromise({ type: 'better_wall_dashboard/music_assistant/command', entity_id: entity, command: name, args }),
     [connection, entity]
   );
-  return { players, displays, target, setTarget, command, ...party };
+  return { entity, players, displays, target, setTarget, command, ...party };
+}
+
+/** How often the queue is asked again while it shows, so a song added elsewhere appears soon. */
+const QUEUE_POLL_MS = 4000;
+
+/**
+ * The queue a Music Assistant player plays from -- the item playing and those
+ * after it -- asked through the integration while `active` (the details show
+ * it), again every few seconds and on `refresh`, after a change made here.
+ */
+export function useMaQueue(
+  entityId: string | undefined,
+  playerId: string | undefined,
+  active: boolean
+): { queue: MaQueue; loaded: boolean; refresh: () => void } {
+  const connection = useConnection();
+  const [state, setState] = useState<{ key: string; queue: MaQueue }>({ key: '', queue: NO_QUEUE });
+  const [asked, setAsked] = useState(0);
+  const refresh = useCallback(() => setAsked(count => count + 1), []);
+  const key = `${entityId}|${playerId}`;
+
+  useEffect(() => {
+    if (!connection || !entityId || !playerId || !active) return;
+    let alive = true;
+    const ask = () =>
+      connection
+        .sendMessagePromise<unknown>({ type: 'better_wall_dashboard/music_assistant/queue', entity_id: entityId, player_id: playerId })
+        .then(result => alive && setState({ key, queue: readQueue(result) }))
+        .catch(() => alive && setState({ key, queue: NO_QUEUE }));
+    void ask();
+    const timer = window.setInterval(() => void ask(), QUEUE_POLL_MS);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [connection, entityId, playerId, active, asked, key]);
+
+  return { queue: state.key === key ? state.queue : NO_QUEUE, loaded: state.key === key, refresh };
 }
 
 /** Signed links already had, by picture: asked once per picture and tablet. */
