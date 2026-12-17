@@ -570,7 +570,9 @@ says so on purpose.
   carry a `MediaItemImage` dict, not a URL: build it as MA's client does
   (`<base_url>/imageproxy/<proxy_id>?size=`, else the path if
   `remotely_accessible`, else the double-quoted legacy `?path=&provider=`), and
-  sign it like any cover. Items up to `last_locked_index` are with the player:
+  sign it like any cover. **`size` must be one MA serves: 0, 80, 160, 256,
+  512 or 1024** -- any other answers 400 and the cover stays empty (128 did).
+  Items up to `last_locked_index` are with the player:
   `move_item` / `delete_item` fail for them, so offer neither.
 - **Moon** integration: `sensor.moon_phase`, eight named states; compute the shape
   yourself from the moon's age if you want to draw it.

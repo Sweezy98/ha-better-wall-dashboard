@@ -373,7 +373,7 @@ async def test_the_queue_lists_what_plays_and_what_comes_next(
         "artist": "Band / Guest",
         "album": "Record",
         "duration": 200,
-        "image": "http://ma:8095/imageproxy/abc?size=128",
+        "image": "http://ma:8095/imageproxy/abc?size=160",
         "available": True,
     }
     assert (radio["index"], radio["name"], radio["artist"]) == (
@@ -383,7 +383,7 @@ async def test_the_queue_lists_what_plays_and_what_comes_next(
     )
     assert radio["image"] == "https://cdn/radio.png"
     assert old["image"] == (
-        "http://ma:8095/imageproxy?path=%252Fa%2520b%252Fc.jpg&provider=fs&size=128"
+        "http://ma:8095/imageproxy?path=%252Fa%2520b%252Fc.jpg&provider=fs&size=160"
     )
 
 

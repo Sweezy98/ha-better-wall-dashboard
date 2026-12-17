@@ -61,7 +61,9 @@ IMAGE_LINK_LIFETIME: Final = timedelta(hours=12)
 # How much of a queue the details list: what plays and what comes after.
 QUEUE_LIMIT: Final = 100
 # The size of a queue's thumbnails, asked from Music Assistant's image proxy.
-QUEUE_THUMB: Final = 128
+# One of the sizes it serves (0, 80, 160, 256, 512, 1024): any other it refuses
+# with a 400, and the cover stays empty.
+QUEUE_THUMB: Final = 160
 
 
 @callback
