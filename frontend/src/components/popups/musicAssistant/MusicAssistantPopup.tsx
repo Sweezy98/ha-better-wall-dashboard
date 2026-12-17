@@ -8,7 +8,7 @@ import Icon from '../../base/icon/Icon';
 import Segmented from '../../base/segmented/Segmented';
 import MediaControls from '../media/MediaControls';
 import MediaTimeline from '../media/MediaTimeline';
-import VolumeCard from '../media/VolumeCard';
+import VolumeRow from './VolumeRow';
 import PartyControls from './PartyControls';
 import MaTransport from './MaTransport';
 import QueueList from './QueueList';
@@ -431,12 +431,13 @@ const Body: React.FC<{ music: MusicAssistantState }> = ({ music }) => {
             <>
               <MediaTimeline entityId={now.on ? now.entityId : undefined} seekable />
               <MediaControls entityId={now.entityId} full />
+              {/* In the player's own card, not a card of its own: the column keeps its room. */}
+              {audio.volume.level !== null && <VolumeRow entityId={now.entityId} volume={audio.volume} />}
             </>
           ) : (
             now && <MaTransport music={music} now={now} volume />
           )}
         </section>
-        {now?.entityId && audio.volume.level !== null && <VolumeCard entityId={now.entityId} volume={audio.volume} />}
         {party.available && (
           <section>
             <h3>{t('music_party')}</h3>
