@@ -107,8 +107,8 @@ Picked from a library in the editor; each offers only the entities it can work w
 - **Music Assistant** — where [Music Assistant] is installed, given a player to start with: what
   plays, as the media tile has it — the art behind, the player it plays on and its volume, the
   track and its controls. A tap opens the details: what plays with its controls and volume,
-  **party mode** with its join code right there, karaoke, and the Party dashboard on each of Music
-  Assistant's displays; the **player to play on** — any of Music Assistant's own, also those it
+  **party mode** with its join code right there and, while a party runs, karaoke and the Party
+  dashboard on each of Music Assistant's displays; the **player to play on** — any of Music Assistant's own, also those it
   does not show Home Assistant, remembered by the tablet, with a button to move what plays there;
   the **queue** of that player — what plays and what comes next, with thumbnails and lengths: a tap
   plays from that song on, and a song not yet with the player can be played next or taken out; it
@@ -120,7 +120,8 @@ Picked from a library in the editor; each offers only the entities it can work w
   While party mode is on, its **join code** is on the tile too.
 - **Party mode** — Music Assistant's party mode as a tile of its own: a tap starts the party, the
   join code then fills the tile for guests to scan straight off the wall, and another tap ends it;
-  a double tap shows the code large, with karaoke and the Party dashboard on the TV. Started from
+  a double tap shows the code large, with karaoke and the Party dashboard on the TV while the party
+  runs. Started from
   the dashboard, the party goes on Music Assistant's displays by itself — its own Party dashboard,
   which leaves what plays alone — and comes off them when it ends. If you like, the tile is there
   only while Music Assistant plays something (or a party is on).

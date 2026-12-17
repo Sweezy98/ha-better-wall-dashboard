@@ -90,8 +90,9 @@ interface PartyControlsProps {
 
 /**
  * Party mode's controls, wherever they are: the join code while guests can
- * join, party mode itself, karaoke, and Music Assistant's Party dashboard on
- * each of its displays -- the TV -- without touching what plays.
+ * join, party mode itself, and -- only while it is on -- karaoke and Music
+ * Assistant's Party dashboard on each of its displays (the TV), without
+ * touching what plays.
  */
 const PartyControls: React.FC<PartyControlsProps> = ({ party, busy, error, setEnabled, setKaraoke, displays, code = true }) => {
   const t = useT();
@@ -116,7 +117,8 @@ const PartyControls: React.FC<PartyControlsProps> = ({ party, busy, error, setEn
         lit={party.enabled}
         onClick={busy ? undefined : () => setEnabled(!party.enabled)}
       />
-      {party.karaoke !== null && (
+      {/* Karaoke and the TV belong to a party: offered only while one runs. */}
+      {party.enabled && party.karaoke !== null && (
         <Bubble
           name={t('music_party_karaoke')}
           state={party.karaoke ? t('on') : t('off')}
@@ -127,9 +129,7 @@ const PartyControls: React.FC<PartyControlsProps> = ({ party, busy, error, setEn
           onClick={busy ? undefined : () => setKaraoke(!party.karaoke)}
         />
       )}
-      {displays.map(id => (
-        <DisplayBubble key={id} id={id} />
-      ))}
+      {party.enabled && displays.map(id => <DisplayBubble key={id} id={id} />)}
     </StyledParty>
   );
 };
