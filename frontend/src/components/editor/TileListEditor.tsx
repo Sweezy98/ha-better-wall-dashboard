@@ -10,6 +10,8 @@ import MediaOptions from './MediaOptions';
 import IntercomHideFields from './IntercomOptions';
 import Icon from '../base/icon/Icon';
 import HaButton from './ha/HaButton';
+import HaSelector from './ha/HaSelector';
+import { useHaControls } from './ha/useHaControls';
 import { CheckField, ChipListField, EntityField, IconField, ListControls, NumberField, SelectField, TextField } from './fields';
 import { StyledField, StyledRow } from './fields.styled';
 import { StyledDetails, StyledEmpty } from './editor.styled';
@@ -24,28 +26,36 @@ const OptionsField: React.FC<{ value: Record<string, unknown>; onChange: (value:
   const [text, setText] = useState(() => (Object.keys(value).length ? JSON.stringify(value) : ''));
   const [invalid, setInvalid] = useState(false);
   const t = useT();
+  const ha = useHaControls();
+  const accept = (next: string) => {
+    setText(next);
+    try {
+      const parsed = next.trim() ? JSON.parse(next) : {};
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        setInvalid(false);
+        onChange(parsed);
+        return;
+      }
+    } catch {
+      // fall through
+    }
+    setInvalid(true);
+  };
+  if (ha) {
+    return (
+      <HaSelector
+        selector={{ text: {} }}
+        value={text}
+        label={t('options_json')}
+        helper={invalid ? t('json_invalid') : undefined}
+        onChange={next => accept(typeof next === 'string' ? next : '')}
+      />
+    );
+  }
   return (
     <StyledField>
       <span className='label'>{t('options_json')}</span>
-      <input
-        type='text'
-        value={text}
-        placeholder='{"hours": 24, "color": "#03a9f4"}'
-        onChange={event => {
-          setText(event.target.value);
-          try {
-            const parsed = event.target.value.trim() ? JSON.parse(event.target.value) : {};
-            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-              setInvalid(false);
-              onChange(parsed);
-              return;
-            }
-          } catch {
-            // fall through
-          }
-          setInvalid(true);
-        }}
-      />
+      <input type='text' value={text} placeholder='{"hours": 24, "color": "#03a9f4"}' onChange={event => accept(event.target.value)} />
       {invalid && <small>{t('json_invalid')}</small>}
     </StyledField>
   );

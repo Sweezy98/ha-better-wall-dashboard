@@ -204,13 +204,36 @@ This section is most of the bugs.
 
 ### Borrowing Home Assistant's own components
 
+- **Use Home Assistant's own components wherever it has one — a rule, not a
+  preference.** Every field of a settings page or editor is `ha-selector`
+  (through `fields.tsx` in this repo: `TextField`, `SelectField`, `EntityField`,
+  `CheckField`, …), every button `ha-button` (`HaButton`), every icon `ha-icon`.
+  - A new field goes through those wrappers — never a bare `<select>`,
+    `<input>` or checkbox, not even "just for this one option". If no wrapper
+    fits, write one that draws the matching `ha-selector` and keeps a plain
+    control only as its fallback.
+  - The project skill `.claude/skills/ha-native-components` lists which
+    wrapper to use for what; read it before touching an editor screen.
+  - The plain controls exist **only** as the fallback for a page where HA's are
+    not to be had (the dev server, a failed chunk). They are never the design.
+  - After a Home Assistant upgrade, open the editor in the browser and check
+    the fields are HA's: a dropdown that suddenly looks like the browser's own
+    means the loader fell back, not that the user's eyes deceive them.
+    *Failure: HA 2026.12 stopped loading `ha-entity-picker` with the entities
+    card's editor; the loader waited for it, gave up, and every field of the
+    editor turned plain. The user took it for a change of ours.*
 - **`ha-selector`, `ha-entity-picker`, `ha-switch`, `ha-icon-picker`,
   `ha-markdown`, `ha-chart-base` are registered lazily with the dashboard's
   editors.** A custom panel opened on its own may never have them.
   - Reach for them through `window.loadCardHelpers()` →
-    `helpers.createCardElement({type: "entities", entities: []})` →
-    `await card.constructor.getConfigElement()`. The button card brings the icon
-    picker; the history-graph card brings the chart.
+    `helpers.createCardElement({type: "button"})` →
+    `await card.constructor.getConfigElement()`, and if that defined nothing,
+    draw the returned editor unseen for a moment: its `ha-form` imports
+    `ha-selector` as it renders. The history-graph card brings the chart.
+  - **Wait for `ha-selector` only**, never for a control it draws: it imports
+    the entity picker, icon picker and switch itself, per kind of selector, as
+    it first draws one. Which editor brings which control moves between HA
+    releases; `ha-selector` drawing its own parts does not.
   - **Always `customElements.get(tag)` before `createElement(tag)`, and always
     have a plain fallback.** Enforce it with a test: every `createElement("ha-…")`
     must have a matching `customElements.get("…")` in the same file.

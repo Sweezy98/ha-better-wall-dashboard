@@ -13,7 +13,7 @@ export function useHaControls(): boolean {
   useEffect(() => {
     if (ready || !hasHass) return;
     let alive = true;
-    void ensureHaControls().then(ok => alive && ok && setReady(true));
+    void ensureHaControls(getHassObject()).then(ok => alive && ok && setReady(true));
     return () => {
       alive = false;
     };
