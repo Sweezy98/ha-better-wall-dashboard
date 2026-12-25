@@ -261,6 +261,23 @@ This section is most of the bugs.
   check the file is actually being served first (`fetch(url, {cache: "reload"})`)
   so a genuinely missing file is reported rather than refreshed at.
 
+### Custom icon sets in a panel
+
+- **Dashboard resources load only for Lovelace dashboards, never for a custom
+  panel.** Icon sets installed through HACS (hass-hue-icons, custom-brand-icons,
+  Better Lighting's icons) are such resources, so a tablet opened straight on
+  the panel has no `window.customIcons.hue` and `ha-icon` draws `hue:...` as
+  nothing — while one opened after a dashboard happens to work.
+  *Failure: "Icons from hass-hue-icons don't show up in the dashboard."*
+  - `lib/iconResources.ts` asks `lovelace/resources` (not admin-only) once and
+    imports those whose file name says icons and not card; the cards are the
+    dashboards' business. A module a dashboard already imported is the same
+    module: no harm in asking twice.
+  - `ha-icon` looks a name up once: an icon drawn before the set arrived stays
+    empty. `Icon` keys its `ha-icon` on the sets' version, so it is drawn again.
+  - Checked against a real HA: hue-icons as a resource, the panel opened by
+    URL, `window.customIcons.hue` there and a `hue:` icon given its path.
+
 ### Icons in the sidebar
 
 - The sidebar takes an icon *name*, not an image. Register your own set:

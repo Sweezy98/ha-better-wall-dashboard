@@ -1,6 +1,7 @@
-import { memo } from 'react';
+import { memo, useSyncExternalStore } from 'react';
 import { Icon as Iconify } from '@iconify/react';
 import styled from 'styled-components';
+import { iconSetsVersion, onIconSets } from '../../../lib/iconResources';
 
 interface IconProps {
   /** An icon name as Home Assistant writes them: "mdi:sofa", "hue:room-other". */
@@ -50,12 +51,17 @@ const StyledIcon = styled.span<{ $size?: string; $color?: string }>`
  * name that works in Lovelace works here. It exists only inside a Home
  * Assistant page, so it is looked up before it is used; outside -- the dev
  * server -- Iconify draws the MDI ones from its public API instead.
+ *
+ * A custom set installed as a dashboard resource arrives only after the
+ * panel loads it (lib/iconResources): `ha-icon` looks a name up once, so an
+ * icon drawn before then is drawn again, as a new element, when it comes.
  */
 const Icon: React.FC<IconProps> = ({ icon, size, color, className }) => {
   const native = typeof customElements !== 'undefined' && customElements.get('ha-icon');
+  const sets = useSyncExternalStore(onIconSets, iconSetsVersion);
   return (
     <StyledIcon $size={size} $color={color} className={className}>
-      {native ? <ha-icon icon={icon} /> : <Iconify icon={icon} />}
+      {native ? <ha-icon key={icon.includes(':') && !icon.startsWith('mdi:') ? sets : 0} icon={icon} /> : <Iconify icon={icon} />}
     </StyledIcon>
   );
 };

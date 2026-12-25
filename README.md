@@ -193,6 +193,9 @@ A **double tap** opens the whole system on one screen, with its own power button
   installed, Music Assistant's details for a player of your choice, as its tile opens them.
 - **The background** is a picture — the built-in one, your own, or one from the media library —
   or a plain colour, darkened and blurred as you like.
+- **Your own icon sets work everywhere** — the Hue icons ([hass-hue-icons]), [custom-brand-icons]
+  and any other set installed as a dashboard resource: the dashboard loads those sets itself, so
+  `hue:` and the like show on a tablet opened straight on it, not only after a Lovelace dashboard.
 - **It looks after itself on the wall.** While Home Assistant restarts it says so and reconnects
   by itself; a tab left in the background comes back as it was; and should anything fail to draw,
   it says so and reloads by itself a moment later.
@@ -383,6 +386,7 @@ MIT
 [Blitzortung]: https://github.com/mrk-its/homeassistant-blitzortung
 [Simple Icons]: https://github.com/vigonotion/hass-simpleicons
 [custom-brand-icons]: https://github.com/elax46/custom-brand-icons
+[hass-hue-icons]: https://github.com/arallsopp/hass-hue-icons
 [Denon AVR]: https://www.home-assistant.io/integrations/denonavr/
 [Denon AVR (HACS)]: https://github.com/LaserGuruGuy/denon_avr
 [Home Connect Local]: https://github.com/chris-mc1/homeconnect_local_hass

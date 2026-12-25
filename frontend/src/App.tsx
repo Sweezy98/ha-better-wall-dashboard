@@ -13,6 +13,7 @@ import { Suspense } from 'react';
 import { lazyWithRetry } from './lazyWithRetry';
 import Splash from './components/base/splash/Splash';
 import TooltipLayer from './components/base/tooltip/TooltipLayer';
+import IconSetLoader from './components/base/icon/IconSetLoader';
 import ErrorBoundary from './components/base/errorBoundary/ErrorBoundary';
 
 export interface AppProps {
@@ -78,6 +79,8 @@ const App: React.FC<AppProps> = ({ hassUrl, hassToken, embedded, styleTarget }) 
               handleResumeOptions: { suspendWhenHidden: !embedded },
             }}
           >
+            {/* Inside Home Assistant its own page; on the dev server the instance's address. */}
+            <IconSetLoader base={embedded ? window.location.origin : hassUrl} />
             <Content />
           </HassConnect>
         </ThemeProvider>
