@@ -20,7 +20,15 @@ jobs:
             python: "3.14"
     steps:
       - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v5
+      # Pinned to a release: setup-uv publishes no floating major tag any more.
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          # No lock file or requirements here: the cache follows the project and
+          # this workflow, which pin what is installed, one per Home Assistant.
+          cache-dependency-glob: |
+            pyproject.toml
+            .github/workflows/test.yaml
+          cache-suffix: ha-${{ matrix.homeassistant }}
       - run: uv python install ${{ matrix.python }}
       - name: Install dependencies
         run: |
