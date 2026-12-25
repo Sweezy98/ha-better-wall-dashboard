@@ -455,6 +455,14 @@ says so on purpose.
 - Test the oldest supported core and the newest (matrix), and install the
   frontend package **that core pins** (`homeassistant/components/frontend/manifest.json`
   → `requirements[0]`), or panel tests import a mismatched frontend.
+- **Install the test plugin under that core's own constraints**
+  (`homeassistant/package_constraints.txt`, `uv pip install -c`). Unconstrained,
+  a fresh resolve takes the newest of what the core pins elsewhere.
+  *Failure: HA 2026.9.2 with habluetooth 10 (it pins 6.26.11): every test
+  errored on `patch("habluetooth.util.recover_adapter")`, while an older local
+  venv passed.* Check CI changes in a **fresh** venv, never the one you have.
+- Pin `astral-sh/setup-uv` to a full release (`v10.4.2`): it publishes no
+  floating major tag any more, and `@v5` still runs on Node 20.
 - CI runs `ruff check` **and** `ruff format --check`. pytest passing locally is
   not enough. *Failure: a tagged beta with a red build over two long lines.*
   Run the whole workflow's commands locally before every commit and tag.
