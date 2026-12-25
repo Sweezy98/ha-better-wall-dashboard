@@ -13,7 +13,7 @@ import { DishwasherTile, DryerTile, WasherTile } from './tiles/ApplianceTile';
 import MusicAssistantTile from './tiles/MusicAssistantTile';
 import PartyTile from './tiles/PartyTile';
 import { HOMECONNECT_WS, type ApplianceKind } from '../../lib/appliance';
-import { BETTER_MOBILE_DASHBOARD, isPlugStatus } from '../../lib/plug';
+import { WASHDATA, isPlugState, plugKind } from '../../lib/plug';
 import { MUSIC_ASSISTANT } from '../../lib/musicAssistant';
 
 export interface TileProps {
@@ -23,6 +23,12 @@ export interface TileProps {
 interface PickerEntity {
   state: string;
   attributes: Record<string, unknown>;
+}
+
+/** What the entity registry says of an entity, as far as a picker needs it. */
+interface PickerRegistry {
+  platform?: string;
+  translation_key?: string;
 }
 
 export interface LibraryEntry {
@@ -43,7 +49,11 @@ export interface LibraryEntry {
   /** The entity picker offers only this integration's entities. */
   pickerIntegration?: string;
   /** Narrower still: the entities, of those, it can do anything with. */
-  pickerEntities?: (entities: Record<string, PickerEntity>, platformOf: (entityId: string) => string | undefined) => string[];
+  pickerEntities?: (
+    entities: Record<string, PickerEntity>,
+    platformOf: (entityId: string) => string | undefined,
+    registryOf: (entityId: string) => PickerRegistry | undefined
+  ) => string[];
 }
 
 /**
@@ -160,17 +170,20 @@ const operationStates = (entities: Record<string, PickerEntity>, platformOf: (en
   });
 
 /**
- * An appliance behind a smart plug: Better Mobile Dashboard's status sensor
- * for it, told by its attributes, of the kind the tile draws.
+ * An appliance behind a smart plug: WashData's state sensor for it, told by
+ * its platform and translation key, of the kind the tile draws -- WashData
+ * says which by the icon it gives the sensor.
  */
-const plugStatuses = (kind: ApplianceKind) => (entities: Record<string, PickerEntity>) =>
-  Object.keys(entities).filter(
-    id => id.startsWith('sensor.') && isPlugStatus(entities[id].attributes) && (entities[id].attributes.kind ?? 'dishwasher') === kind
-  );
+const plugStates =
+  (kind: ApplianceKind) => (entities: Record<string, PickerEntity>, registryOf: (entityId: string) => PickerRegistry | undefined) =>
+    Object.keys(entities).filter(id => {
+      const entry = registryOf(id);
+      return isPlugState(entry && { entity_id: id, ...entry }) && plugKind(entities[id].attributes.icon) === kind;
+    });
 
 const appliance = (type: ApplianceKind, icon: string, component: React.FC<TileProps>): LibraryEntry => ({
   // Given the appliance's operation state: the rest is found on its device.
-  // Or, for one behind a smart plug, Better Mobile Dashboard's status sensor.
+  // Or, for one behind a smart plug, WashData's state sensor: the rest is on its device too.
   type,
   label: `tile_${type}`,
   description: `tile_${type}_hint`,
@@ -179,8 +192,11 @@ const appliance = (type: ApplianceKind, icon: string, component: React.FC<TilePr
   needsEntity: true,
   domains: ['sensor'],
   size: [1, 1],
-  integration: [HOMECONNECT_WS, BETTER_MOBILE_DASHBOARD],
-  pickerEntities: (entities, platformOf) => [...operationStates(entities, platformOf), ...plugStatuses(type)(entities)],
+  integration: [HOMECONNECT_WS, WASHDATA],
+  pickerEntities: (entities, platformOf, registryOf) => [
+    ...operationStates(entities, platformOf),
+    ...plugStates(type)(entities, registryOf),
+  ],
 });
 
 LIBRARY.push(

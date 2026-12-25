@@ -38,12 +38,14 @@ export function useApplianceState(view: ApplianceView): string {
   const t = useT();
   const language = useLanguage();
   if (view.plug) {
-    // Known from its plug: while a program is still being learned there is
-    // no time left to give, so how long it has run instead.
+    // Known from its plug: while WashData is still sure of no program there
+    // is no time left to give, so how long it has run instead.
     if (!view.online) return t('unavailable');
     if (view.status === 'running' && view.remaining !== null) return t('appliance_left', { time: formatDuration(view.remaining) });
-    if (view.status === 'running') return t('plug_running_for', { time: formatDuration(view.plug.elapsed ?? 0) });
-    if (view.status === 'finished' && view.plug.lastRun) return t('plug_done_at', { time: formatTime(view.plug.lastRun.end, language) });
+    if (view.status === 'running' && view.plug.elapsed !== null) return t('plug_running_for', { time: formatDuration(view.plug.elapsed) });
+    const last = view.plug.lastRun;
+    if (view.status === 'finished' && last?.minutes != null)
+      return t('plug_done_at', { time: formatTime(new Date(last.start.getTime() + last.minutes * 60_000), language) });
     return t(STATUS_WORDS[view.status]);
   }
   if (!view.entities) return t('not_found');

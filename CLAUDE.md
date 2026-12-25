@@ -541,17 +541,27 @@ says so on purpose.
   hours, `select_program`, `binary_sensor_door_state`...). Options are switches
   with no entity category; warnings are diagnostic binary sensors. Many entities
   are `unavailable` until the appliance offers them: hide those, do not grey them.
-- **Appliances behind a smart plug** are Better Mobile Dashboard's
-  (`better_mobile_dashboard`): it learns their programs from the plug's power
-  and keeps one status sensor each (`off | running | finished`), told by its
-  attributes `appliance_id` + `power_entity`; `kind`, `program`,
-  `program_number` (null = still learning), `phase`, `progress`, `remaining`,
-  `finish`, `elapsed`, `energy`, `last_run`. **Read it; never re-learn here.**
-  `lib/plug.ts` and `PlugDetails` mirror its `frontend/src/lib/plug.ts` and
-  `components/appliance/PlugDetails.tsx`: keep them alike. Its websocket
-  `better_mobile_dashboard/plug/run {appliance}` (not admin-only) gives the
-  run's watts per minute and the program's profile and phases for the curve.
-  Never offer to switch the plug: cut mid-run, the appliance stops.
+- **Appliances behind a smart plug** are WashData's (HACS `ha_washdata`): it
+  learns their runs from the plug's power and keeps one device per appliance.
+  The tile is given its state sensor (platform `ha_washdata`, translation key
+  `washer_state`; its icon says the kind, `mdi:water-pump` is none) and finds
+  the rest on the same device by translation key (`washer_program`,
+  `time_remaining`, `total_duration`, `cycle_progress`, `current_phase`,
+  `current_power`, `cycle_count`, `last_cycle_*`). **Read it; never learn
+  here.** States: `starting | running | ending` run, `paused | user_paused`,
+  `clean | finished | anti_wrinkle` done, `idle | off` off; the program sensor
+  says `detecting...` while unsure. The state's `started_at` is the run's
+  start; the program's `reference_profile {points: [[s, W]], duration_s}` and
+  `phase_ranges` the expected curve. WashData's websocket API (not
+  admin-only), addressed by the device's config entry:
+  `ha_washdata/get_power_history {entry_id}` (live `[[s, W]]`,
+  `cycle_elapsed_s`, `cycle_active`), `get_device_cycles {entry_id, limit}`
+  (`cycles`, imported ones in `backfill_cycles`, newest first),
+  `get_cycle_power_data {entry_id, cycle_id}` (`samples`, `expected`).
+  `lib/plug.ts` and `PlugDetails` mirror Better Mobile Dashboard's
+  `frontend/src/lib/plug.ts` and `components/appliance/PlugDetails.tsx`
+  (0.2.11 on): keep them alike. Never offer to switch the plug: cut mid-run,
+  the appliance stops.
 - **Music Assistant's Party plugin** answers its join link only through Music
   Assistant's own API (`party/url`), which the browser cannot reach with Home
   Assistant's login. Home Assistant's integration keeps a connected client as

@@ -26,7 +26,14 @@ export function useOfferedTiles(): LibraryEntry[] {
 export function usePickerEntities(entry: LibraryEntry | undefined): string[] | undefined {
   const listed = useHass(state => {
     if (!entry?.pickerEntities) return null;
-    return entry.pickerEntities(state.entities, id => state.entitiesRegistryDisplay[id]?.platform).join(' ');
+    const registry = state.entitiesRegistryDisplay;
+    return entry
+      .pickerEntities(
+        state.entities,
+        id => registry[id]?.platform,
+        id => registry[id]
+      )
+      .join(' ');
   });
   return useMemo(() => (listed === null ? undefined : listed.split(' ').filter(Boolean)), [listed]);
 }

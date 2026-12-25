@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useHass } from '@hakit/core';
-import { useEntity, useLanguage, useT } from './useHa';
+import { useEntity, useLanguage } from './useHa';
 import { useTick } from './useNow';
 import {
   applianceEntities,
@@ -16,12 +16,32 @@ import {
   type ApplianceKind,
   type ApplianceStatus,
 } from '../lib/appliance';
-import { isPlugStatus, plugState, type PlugInfo } from '../lib/plug';
+import { plugEntities, plugState, type PlugEntities, type PlugInfo, type PlugRole } from '../lib/plug';
 
 /** The appliance behind an entity, compared as text so a tile re-renders when its entities change, not on every state. */
 export function useApplianceEntities(entityId: string | undefined): ApplianceEntities | null {
   const found = useHass(state => JSON.stringify(entityId ? applianceEntities(entityId, state.entitiesRegistryDisplay) : null));
   return useMemo(() => JSON.parse(found) as ApplianceEntities | null, [found]);
+}
+
+/** A WashData appliance's sensors, found from its state sensor on the same device; compared as text, like the Home Connect ones. */
+function usePlugEntities(entityId: string | undefined): PlugEntities | null {
+  const found = useHass(state => JSON.stringify(entityId ? plugEntities(entityId, state.entitiesRegistryDisplay, state.devices) : null));
+  return useMemo(() => JSON.parse(found) as PlugEntities | null, [found]);
+}
+
+/** The states of those sensors, as one text: re-rendered when one of them changes, not on every state in the house. */
+function usePlugStates(entities: PlugEntities | null) {
+  const found = useHass(state => {
+    if (!entities) return 'null';
+    const states: Partial<Record<PlugRole, unknown>> = {};
+    for (const [role, id] of Object.entries(entities)) {
+      const entity = role !== 'entry' && id ? state.entities[id] : undefined;
+      if (entity) states[role as PlugRole] = { state: entity.state, attributes: entity.attributes, last_updated: entity.last_updated };
+    }
+    return JSON.stringify(states);
+  });
+  return useMemo(() => JSON.parse(found) as Parameters<typeof plugState>[1] | null, [found]);
 }
 
 const valid = (state: string | undefined) => (state && !['unknown', 'unavailable', 'none'].includes(state) ? state : undefined);
@@ -48,8 +68,8 @@ export interface ApplianceView {
   /** Warning sensors that are on. */
   warnings: string[];
   /**
-   * For one behind a smart plug, known from its power by Better Mobile
-   * Dashboard: what was learned of it (lib/plug.ts).
+   * For one behind a smart plug, known from its power by WashData: what it
+   * learned of it (lib/plug.ts).
    */
   plug?: PlugInfo;
 }
@@ -57,9 +77,9 @@ export interface ApplianceView {
 /** How an appliance is, in a form a tile and its details draw. */
 export function useAppliance(entityId: string | undefined, fallback: ApplianceKind): ApplianceView {
   const language = useLanguage();
-  const t = useT();
-  const own = useEntity(entityId);
-  const entities = useApplianceEntities(entityId);
+  const plugs = usePlugEntities(entityId);
+  const plugStates = usePlugStates(plugs);
+  const entities = useApplianceEntities(plugs ? undefined : entityId);
   const operation = useEntity(entities?.operation);
   const power = useEntity(entities?.power);
   const powerState = useEntity(entities?.powerState);
@@ -109,19 +129,18 @@ export function useAppliance(entityId: string | undefined, fallback: ApplianceKi
     .filter(([, entity]) => lowLevel(entity?.state))
     .map(([name]) => name);
 
-  if (own && isPlugStatus(own.attributes)) {
-    // Behind a smart plug: Better Mobile Dashboard's status sensor says all
-    // there is. Its learning stays there; this only reads what it concluded.
-    const plug = plugState(own.state, own.attributes);
-    const number = plug.info.programNumber;
+  if (plugs && plugStates) {
+    // Behind a smart plug: WashData's sensors say all there is. Its learning
+    // stays there; this only reads what it concluded (lib/plug.ts).
+    const plug = plugState(plugs, plugStates, now);
     return {
       entities: null,
       kind: plug.kind,
       status: plug.status,
-      busy: plug.status === 'running',
-      online: own.state !== 'unavailable',
-      program: plug.program ?? (number !== null ? t('plug_program', { number }) : undefined),
-      phase: plug.phase ? t(`plug_phase_${plug.phase}`) : undefined,
+      busy: isBusy(plug.status),
+      online: plugStates.state !== undefined && plug.status !== 'unknown',
+      program: plug.program ?? undefined,
+      phase: plug.phase ?? undefined,
       progress: plug.progress,
       remaining: plug.remaining,
       at: plug.at,
