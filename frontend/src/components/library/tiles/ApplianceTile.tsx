@@ -225,9 +225,9 @@ const ApplianceTile: React.FC<TileProps & { kind: ApplianceKind }> = ({ tile, ki
         role='button'
         tabIndex={0}
         aria-label={name}
-        onClick={() => view.entities && setOpen(true)}
+        onClick={() => (view.entities || view.plug) && setOpen(true)}
         onKeyDown={event => {
-          if (!view.entities || event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+          if (!(view.entities || view.plug) || event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
           event.preventDefault();
           setOpen(true);
         }}
@@ -285,7 +285,7 @@ const ApplianceTile: React.FC<TileProps & { kind: ApplianceKind }> = ({ tile, ki
         )}
       </StyledAppliance>
       {/* Beside the tile, not in it: its class rules would reach into the popup. */}
-      {view.entities && (
+      {(view.entities || view.plug) && (
         <AppliancePopup
           open={open}
           onClose={() => setOpen(false)}

@@ -10,7 +10,7 @@ import { LIBRARY, type LibraryEntry } from '../library/registry';
 export function useOfferedTiles(): LibraryEntry[] {
   const offered = useHass(state => {
     const platforms = new Set(Object.values(state.entitiesRegistryDisplay).map(entry => entry.platform));
-    return LIBRARY.filter(item => !item.integration || platforms.has(item.integration))
+    return LIBRARY.filter(item => !item.integration || [item.integration].flat().some(name => platforms.has(name)))
       .map(item => item.type)
       .join(' ');
   });

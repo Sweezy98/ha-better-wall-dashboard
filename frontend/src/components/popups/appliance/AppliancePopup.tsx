@@ -14,6 +14,7 @@ import type { ApplianceView } from '../../../hooks/useAppliance';
 import { formatTime, missingState } from '../../../lib/format';
 import { formatDuration, percent, programName, settingValue } from '../../../lib/appliance';
 import { withoutDevice } from '../../../lib/intercom';
+import PlugDetails from './PlugDetails';
 import type { TranslationKey } from '../../../lib/i18n';
 
 const StyledBody = styled.div`
@@ -273,14 +274,18 @@ interface AppliancePopupProps {
 
 /**
  * A dishwasher, washer or dryer up close: the run -- program, phase, how far
- * and when it is done -- its buttons to start, pause or stop it, the options
- * for the next run, what it needs (salt, rinse aid, detergent) and anything
- * it warns of.
+ * and when it is done -- then, from Home Connect, its buttons to start, pause
+ * or stop it, the options for the next run, what it needs (salt, rinse aid,
+ * detergent) and anything it warns of; or, for one behind a smart plug, its
+ * power over the program it is taken for and what was learned of it.
  */
-const AppliancePopup: React.FC<AppliancePopupProps> = ({ open, onClose, view, name, state, color, icon }) => {
+/**
+ * What Home Connect adds to the run: warnings, the buttons to start, pause or
+ * stop it, the options for the next run and the facts it reports.
+ */
+const HomeConnectParts: React.FC<{ view: ApplianceView }> = ({ view }) => {
   const t = useT();
   const theme = useTheme();
-  const language = useLanguage();
   const entities = view.entities!;
   const remoteStart = useEntity(entities.remoteStart);
   // A sibling to strip the device's name against, in every entity's name.
@@ -291,6 +296,49 @@ const AppliancePopup: React.FC<AppliancePopupProps> = ({ open, onClose, view, na
   );
   const options = offered.split(' ').filter(Boolean);
   const startable = (view.status === 'ready' || view.status === 'off') && remoteStart?.state !== 'off';
+  return (
+    <>
+      {view.warnings.map(id => (
+        <Warning key={id} entityId={id} device={prefix} />
+      ))}
+      <section>
+        <h3>{t('appliance_controls')}</h3>
+        <div className='buttons'>
+          {entities.power && <SwitchBubble entityId={entities.power} device={prefix} label={t('appliance_power')} icon='mdi:power' />}
+          {entities.program && <ProgramBubble entityId={entities.program} disabled={view.busy} />}
+          {entities.start && startable && (
+            <PressBubble entityId={entities.start} label='appliance_start' icon='mdi:play' color={theme.colors.success} />
+          )}
+          {entities.pause && view.status === 'running' && (
+            <PressBubble entityId={entities.pause} label='appliance_pause' icon='mdi:pause' />
+          )}
+          {entities.resume && view.status === 'paused' && (
+            <PressBubble entityId={entities.resume} label='appliance_resume' icon='mdi:play' />
+          )}
+          {entities.abort && (view.busy || view.status === 'delayed') && (
+            <PressBubble entityId={entities.abort} label='appliance_abort' icon='mdi:stop' confirm />
+          )}
+        </div>
+      </section>
+      {options.length > 0 && (
+        <section>
+          <h3>{t('appliance_options')}</h3>
+          <div className='buttons'>
+            {options.map(id => (
+              <SwitchBubble key={id} entityId={id} device={prefix} />
+            ))}
+          </div>
+        </section>
+      )}
+      <Facts view={view} />
+    </>
+  );
+};
+
+const AppliancePopup: React.FC<AppliancePopupProps> = ({ open, onClose, view, name, state, color, icon }) => {
+  const t = useT();
+  const theme = useTheme();
+  const language = useLanguage();
   const subtitle = [state, view.busy && view.at ? t('appliance_done_at', { time: formatTime(view.at, language) }) : undefined]
     .filter(Boolean)
     .join(' · ');
@@ -325,39 +373,7 @@ const AppliancePopup: React.FC<AppliancePopupProps> = ({ open, onClose, view, na
             )}
           </div>
         </div>
-        {view.warnings.map(id => (
-          <Warning key={id} entityId={id} device={prefix} />
-        ))}
-        <section>
-          <h3>{t('appliance_controls')}</h3>
-          <div className='buttons'>
-            {entities.power && <SwitchBubble entityId={entities.power} device={prefix} label={t('appliance_power')} icon='mdi:power' />}
-            {entities.program && <ProgramBubble entityId={entities.program} disabled={view.busy} />}
-            {entities.start && startable && (
-              <PressBubble entityId={entities.start} label='appliance_start' icon='mdi:play' color={theme.colors.success} />
-            )}
-            {entities.pause && view.status === 'running' && (
-              <PressBubble entityId={entities.pause} label='appliance_pause' icon='mdi:pause' />
-            )}
-            {entities.resume && view.status === 'paused' && (
-              <PressBubble entityId={entities.resume} label='appliance_resume' icon='mdi:play' />
-            )}
-            {entities.abort && (view.busy || view.status === 'delayed') && (
-              <PressBubble entityId={entities.abort} label='appliance_abort' icon='mdi:stop' confirm />
-            )}
-          </div>
-        </section>
-        {options.length > 0 && (
-          <section>
-            <h3>{t('appliance_options')}</h3>
-            <div className='buttons'>
-              {options.map(id => (
-                <SwitchBubble key={id} entityId={id} device={prefix} />
-              ))}
-            </div>
-          </section>
-        )}
-        <Facts view={view} />
+        {view.plug ? <PlugDetails view={view} /> : view.entities && <HomeConnectParts view={view} />}
       </StyledBody>
     </Popup>
   );

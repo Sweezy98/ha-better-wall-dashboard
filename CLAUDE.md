@@ -541,6 +541,17 @@ says so on purpose.
   hours, `select_program`, `binary_sensor_door_state`...). Options are switches
   with no entity category; warnings are diagnostic binary sensors. Many entities
   are `unavailable` until the appliance offers them: hide those, do not grey them.
+- **Appliances behind a smart plug** are Better Mobile Dashboard's
+  (`better_mobile_dashboard`): it learns their programs from the plug's power
+  and keeps one status sensor each (`off | running | finished`), told by its
+  attributes `appliance_id` + `power_entity`; `kind`, `program`,
+  `program_number` (null = still learning), `phase`, `progress`, `remaining`,
+  `finish`, `elapsed`, `energy`, `last_run`. **Read it; never re-learn here.**
+  `lib/plug.ts` and `PlugDetails` mirror its `frontend/src/lib/plug.ts` and
+  `components/appliance/PlugDetails.tsx`: keep them alike. Its websocket
+  `better_mobile_dashboard/plug/run {appliance}` (not admin-only) gives the
+  run's watts per minute and the program's profile and phases for the curve.
+  Never offer to switch the plug: cut mid-run, the appliance stops.
 - **Music Assistant's Party plugin** answers its join link only through Music
   Assistant's own API (`party/url`), which the browser cannot reach with Home
   Assistant's login. Home Assistant's integration keeps a connected client as

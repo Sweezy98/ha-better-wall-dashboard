@@ -12,7 +12,8 @@ import IntercomTile from './tiles/IntercomTile';
 import { DishwasherTile, DryerTile, WasherTile } from './tiles/ApplianceTile';
 import MusicAssistantTile from './tiles/MusicAssistantTile';
 import PartyTile from './tiles/PartyTile';
-import { HOMECONNECT_WS } from '../../lib/appliance';
+import { HOMECONNECT_WS, type ApplianceKind } from '../../lib/appliance';
+import { BETTER_MOBILE_DASHBOARD, isPlugStatus } from '../../lib/plug';
 import { MUSIC_ASSISTANT } from '../../lib/musicAssistant';
 
 export interface TileProps {
@@ -37,8 +38,8 @@ export interface LibraryEntry {
   domains: string[];
   /** Cells it takes when first added. */
   size: [number, number];
-  /** Offered only where this integration is installed. */
-  integration?: string;
+  /** Offered only where this integration is installed, or one of these. */
+  integration?: string | string[];
   /** The entity picker offers only this integration's entities. */
   pickerIntegration?: string;
   /** Narrower still: the entities, of those, it can do anything with. */
@@ -158,8 +159,18 @@ const operationStates = (entities: Record<string, PickerEntity>, platformOf: (en
     );
   });
 
-const appliance = (type: 'dishwasher' | 'washer' | 'dryer', icon: string, component: React.FC<TileProps>): LibraryEntry => ({
+/**
+ * An appliance behind a smart plug: Better Mobile Dashboard's status sensor
+ * for it, told by its attributes, of the kind the tile draws.
+ */
+const plugStatuses = (kind: ApplianceKind) => (entities: Record<string, PickerEntity>) =>
+  Object.keys(entities).filter(
+    id => id.startsWith('sensor.') && isPlugStatus(entities[id].attributes) && (entities[id].attributes.kind ?? 'dishwasher') === kind
+  );
+
+const appliance = (type: ApplianceKind, icon: string, component: React.FC<TileProps>): LibraryEntry => ({
   // Given the appliance's operation state: the rest is found on its device.
+  // Or, for one behind a smart plug, Better Mobile Dashboard's status sensor.
   type,
   label: `tile_${type}`,
   description: `tile_${type}_hint`,
@@ -168,9 +179,8 @@ const appliance = (type: 'dishwasher' | 'washer' | 'dryer', icon: string, compon
   needsEntity: true,
   domains: ['sensor'],
   size: [1, 1],
-  integration: HOMECONNECT_WS,
-  pickerIntegration: HOMECONNECT_WS,
-  pickerEntities: operationStates,
+  integration: [HOMECONNECT_WS, BETTER_MOBILE_DASHBOARD],
+  pickerEntities: (entities, platformOf) => [...operationStates(entities, platformOf), ...plugStatuses(type)(entities)],
 });
 
 LIBRARY.push(

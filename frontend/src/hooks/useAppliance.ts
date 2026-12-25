@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useHass } from '@hakit/core';
-import { useEntity, useLanguage } from './useHa';
+import { useEntity, useLanguage, useT } from './useHa';
 import { useTick } from './useNow';
 import {
   applianceEntities,
@@ -16,6 +16,7 @@ import {
   type ApplianceKind,
   type ApplianceStatus,
 } from '../lib/appliance';
+import { isPlugStatus, plugState, type PlugInfo } from '../lib/plug';
 
 /** The appliance behind an entity, compared as text so a tile re-renders when its entities change, not on every state. */
 export function useApplianceEntities(entityId: string | undefined): ApplianceEntities | null {
@@ -46,11 +47,18 @@ export interface ApplianceView {
   low: ('salt' | 'rinse_aid' | 'idos1' | 'idos2')[];
   /** Warning sensors that are on. */
   warnings: string[];
+  /**
+   * For one behind a smart plug, known from its power by Better Mobile
+   * Dashboard: what was learned of it (lib/plug.ts).
+   */
+  plug?: PlugInfo;
 }
 
 /** How an appliance is, in a form a tile and its details draw. */
 export function useAppliance(entityId: string | undefined, fallback: ApplianceKind): ApplianceView {
   const language = useLanguage();
+  const t = useT();
+  const own = useEntity(entityId);
   const entities = useApplianceEntities(entityId);
   const operation = useEntity(entities?.operation);
   const power = useEntity(entities?.power);
@@ -100,6 +108,29 @@ export function useAppliance(entityId: string | undefined, fallback: ApplianceKi
   )
     .filter(([, entity]) => lowLevel(entity?.state))
     .map(([name]) => name);
+
+  if (own && isPlugStatus(own.attributes)) {
+    // Behind a smart plug: Better Mobile Dashboard's status sensor says all
+    // there is. Its learning stays there; this only reads what it concluded.
+    const plug = plugState(own.state, own.attributes);
+    const number = plug.info.programNumber;
+    return {
+      entities: null,
+      kind: plug.kind,
+      status: plug.status,
+      busy: plug.status === 'running',
+      online: own.state !== 'unavailable',
+      program: plug.program ?? (number !== null ? t('plug_program', { number }) : undefined),
+      phase: plug.phase ? t(`plug_phase_${plug.phase}`) : undefined,
+      progress: plug.progress,
+      remaining: plug.remaining,
+      at: plug.at,
+      doorOpen: false,
+      low: [],
+      warnings: [],
+      plug: plug.info,
+    };
+  }
 
   return {
     entities,

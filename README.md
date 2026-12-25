@@ -104,6 +104,15 @@ Picked from a library in the editor; each offers only the entities it can work w
   pause, resume and stop (on a second tap), the options for the next run (half load, prewash…),
   its supplies, temperature, spin and drying target, the energy and water it expects, and its
   warnings by name.
+
+  **Behind a smart plug** — an appliance that is not smart itself, whose programs
+  [Better Mobile Dashboard] learns from the plug's power: given its status sensor, the same tile
+  shows whether it runs, the program it is taken for (or *Program 2* until it is named), the phase,
+  how far it is and the time left; while a program is still being learned *Running for 0:47*
+  instead, and once done *Done at 15:45*. Its details draw this run's power minute by minute over
+  the program it is taken for, with the program's phases under it, and give how long it has run,
+  the energy so far, the power now, how many runs it learned from and the last run. Nothing on the
+  wall switches the plug: cut mid-run, the appliance would stop.
 - **Music Assistant** — where [Music Assistant] is installed, given a player to start with: what
   plays, as the media tile has it — the art behind, the player it plays on and its volume, the
   track and its controls. A tap opens the details: what plays with its controls and volume,
@@ -376,4 +385,5 @@ MIT
 [Denon AVR]: https://www.home-assistant.io/integrations/denonavr/
 [Denon AVR (HACS)]: https://github.com/LaserGuruGuy/denon_avr
 [Home Connect Local]: https://github.com/chris-mc1/homeconnect_local_hass
+[Better Mobile Dashboard]: https://github.com/Sweezy98/ha-better-mobile-dashboard
 [Music Assistant]: https://www.home-assistant.io/integrations/music_assistant/
